@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reservation checklist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1ee; --card:#fff; --ink:#13211f; --muted:#5d6b68; --line:#d5dcd8; --brand:#0f5c55;
+  --reserved:#b7791f; --arrived:#2b6cb0; --seated:#2f855a; --done:#718096; --noshow:#c53030; --cancelled:#a0aec0;
+  --sans:"Instrument Sans",system-ui,sans-serif; --serif:"Newsreader",Georgia,serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1715; --card:#18231f; --ink:#e8efec; --muted:#97a6a1; --line:#2a3a35; --brand:#4fb3a6;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--sans);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font:700 1.7rem/1.1 var(--serif);margin:0}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.danger{color:var(--noshow)}
+.btn.sm{padding:6px 10px;font-size:.85rem}
+.weeknav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px;gap:8px}
+.weeknav strong{font:700 1.1rem var(--serif)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px}
+.day{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 2px;text-align:center;line-height:1.2}
+.day small{display:block;color:var(--muted);font-size:.72rem}
+.day b{font-size:1.05rem}
+.day .n{display:block;font-size:.72rem;color:var(--muted);min-height:1em}
+.day[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.day[aria-pressed=true] small,.day[aria-pressed=true] .n{color:#e3f3f0}
+.day.today:not([aria-pressed=true]){border-color:var(--brand);border-width:2px}
+.tools{display:flex;gap:8px;margin-bottom:10px}
+.tools input,.tools select{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
+.sum{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+.list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.res{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--reserved);border-radius:12px;padding:12px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center}
+.res[data-s=arrived]{border-left-color:var(--arrived)}
+.res[data-s=seated]{border-left-color:var(--seated)}
+.res[data-s=completed]{border-left-color:var(--done);opacity:.7}
+.res[data-s=noshow]{border-left-color:var(--noshow)}
+.res[data-s=cancelled]{border-left-color:var(--cancelled);opacity:.6}
+.res[data-s=noshow] .nm,.res[data-s=cancelled] .nm{text-decoration:line-through}
+.time{font:700 1.35rem var(--serif);grid-row:span 2}
+.nm{font-weight:700}
+.meta{color:var(--muted);font-size:.9rem;grid-column:2/4}
+.tbl{background:var(--ink);color:var(--bg);border-radius:8px;padding:2px 9px;font-weight:700;font-size:.9rem;justify-self:end}
+.row2{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.row2 select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px;font-weight:600}
+.row2 a{color:var(--brand);font-weight:600}
+.spacer{flex:1}
+.warn{color:var(--noshow);font-size:.85rem;font-weight:600;grid-column:1/-1}
+.empty{text-align:center;color:var(--muted);padding:32px 12px;border:1px dashed var(--line);border-radius:12px}
+dialog{border:none;border-radius:16px;padding:0;width:min(520px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+form{padding:18px;display:grid;gap:12px}
+form h2{font:700 1.3rem var(--serif);margin:0}
+label{display:grid;gap:4px;font-weight:600;font-size:.9rem}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form input,form select,form textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;width:100%}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.login{max-width:360px;margin:12vh auto;padding:0 16px}
+.msg{color:var(--noshow);min-height:1.3em;font-size:.9rem}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600}
+[hidden]{display:none!important}
+.boot{text-align:center;color:var(--muted);padding:30vh 24px 0;max-width:420px;margin:0 auto}
+.btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:14px 0}
+.picks .btn{padding:14px 8px}
+.pin{font:700 2rem var(--sans);letter-spacing:.6em;text-align:center;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;width:100%}
+.slist{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.slist li{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.slist small{color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.res{transition:opacity .2s,border-color .2s}}
+</style>
+</head>
+<body>
+<p id="boot" class="boot">Loading…</p>
+<script>setTimeout(function(){var b=document.getElementById('boot');if(b&&!b.hidden&&b.textContent==='Loading…')b.textContent="Couldn't load Firebase. Check your internet connection, and open this page from your GitHub Pages link or localhost, not by double-clicking the file.";},6000)</script>
+
+<!-- Sign in -->
+<section id="login" class="login" hidden>
+  <h1>Reservation checklist</h1>
+  <div id="pickStep">
+    <p class="sum">Tap your name</p>
+    <div class="picks" id="staffPick"></div>
+  </div>
+  <div id="pinStep" hidden>
+    <p class="sum" id="pinFor"></p>
+    <input class="pin" id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="4 digit PIN">
+    <button class="btn sm" id="backBtn" type="button" style="margin-top:10px">Not you? Change name</button>
+  </div>
+  <p class="msg" id="loginMsg" role="alert"></p>
+</section>
+
+<!-- App -->
+<main id="app" class="wrap" hidden>
+  <header>
+    <h1>Reservations</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn primary" id="addBtn">New reservation</button>
+      <button class="btn" id="mineBtn" aria-pressed="false">My tables</button>
+      <button class="btn" id="staffBtn" hidden>Servers</button>
+      <button class="btn" id="outBtn">Lock</button>
+    </div>
+  </header>
+  <p class="sum" id="who" style="margin:6px 0 0"></p>
+
+  <div class="weeknav">
+    <button class="btn sm" id="prevW" aria-label="Previous week">Prev</button>
+    <strong id="weekLabel"></strong>
+    <div style="display:flex;gap:6px">
+      <button class="btn sm" id="thisW">This week</button>
+      <button class="btn sm" id="nextW" aria-label="Next week">Next</button>
+    </div>
+  </div>
+
+  <div class="days" id="days" role="group" aria-label="Days of the week"></div>
+
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search name, phone, table, server" aria-label="Search">
+    <select id="fs" aria-label="Filter by status"><option value="">All statuses</option></select>
+  </div>
+  <p class="sum" id="sum"></p>
+  <ul class="list" id="list"></ul>
+</main>
+
+<!-- Add / edit -->
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlgTitle">New reservation</h2>
+    <div class="g2">
+      <label>Date <input id="f_date" type="date" required></label>
+      <label>Arrival time <input id="f_time" type="time" required></label>
+    </div>
+    <div class="g2">
+      <label>Table number <input id="f_table" required inputmode="numeric" maxlength="6"></label>
+      <label>Number of people <input id="f_party" type="number" min="1" max="50" required></label>
+    </div>
+    <label>Customer name <input id="f_name" required maxlength="60" autocomplete="off"></label>
+    <label>Phone number <input id="f_phone" type="tel" maxlength="25" autocomplete="off"></label>
+    <label>Server <input id="f_server" list="servers" maxlength="40" autocomplete="off"></label>
+    <datalist id="servers"></datalist>
+    <div class="g2">
+      <label>Status <select id="f_status"></select></label>
+      <label>Notes <input id="f_notes" maxlength="120" placeholder="Allergy, birthday, high chair"></label>
+    </div>
+    <p class="msg" id="fMsg" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="btn danger" id="delBtn" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary">Save reservation</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="staffDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0">Servers and PINs</h2>
+    <ul class="slist" id="slist"></ul>
+    <form id="addStaff" style="padding:0">
+      <div class="g2">
+        <label>Name <input id="s_name" required maxlength="30" autocomplete="off"></label>
+        <label>4 digit PIN <input id="s_pin" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
+      </div>
+      <label>Role <select id="s_role"><option value="server">Server</option><option value="manager">Manager (can add servers)</option></select></label>
+      <p class="msg" id="sMsg" role="alert"></p>
+      <div class="actions"><button type="button" class="btn" id="sClose">Close</button><button class="btn primary" type="submit">Add server</button></div>
+    </form>
+  </div>
+</dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, setDoc, getDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* 1) Paste your Firebase web config here (Project settings > Your apps > Web) */
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT",
+  appId: "YOUR_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+const col = collection(db, "reservations");
+
+const STATUS = { reserved:"Reserved", arrived:"Arrived", seated:"Seated", completed:"Completed", noshow:"No-show", cancelled:"Cancelled" };
+const CONFLICT_MIN = 90; // same table closer than this = warning
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); };
+const mondayOf = d => { const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; };
+const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const mins = t => { const [h,m]=t.split(":").map(Number); return h*60+m; };
+const fmtTime = t => { const [h,m]=t.split(":").map(Number); return `${(h%12)||12}:${pad(m)} ${h<12?"AM":"PM"}`; };
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let weekStart = mondayOf(new Date());
+let selected = iso(new Date());
+let all = [];           // reservations in the visible week
+let unsub = null;
+let editingId = null;
+
+/* ---------- Staff + PIN sign-in ---------- */
+const PIN_SUFFIX = "-rsv"; // Firebase needs 6+ characters, so the 4 digit PIN gets a fixed tail
+let staffList = [], me = null, mine = false, picked = null, idleT;
+
+if (firebaseConfig.apiKey.startsWith("YOUR_")) {
+  $("boot").textContent = "Firebase isn't connected yet. Paste your Firebase config into index.html (README step 1).";
+} else {
+  onSnapshot(collection(db,"staff"), snap => {
+    staffList = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));
+    renderStaff(); render();
+  }, () => {});
+  onAuthStateChanged(auth, async user => {
+    $("boot").hidden = true;
+    if (!user) {
+      me = null; all = []; if (unsub) { unsub(); unsub = null; }
+      clearTimeout(idleT); $("app").hidden = true; $("login").hidden = false; showPick(); return;
+    }
+    try {
+      const s = await getDoc(doc(db,"staff",user.uid));
+      if (!s.exists()) throw new Error("not staff");
+      me = { id:s.id, ...s.data() };
+    } catch { await signOut(auth); $("loginMsg").textContent = "This PIN isn't linked to a staff member. Ask your manager."; return; }
+    mine = me.role !== "manager";
+    $("mineBtn").setAttribute("aria-pressed", mine);
+    $("who").textContent = `Signed in as ${me.name}`;
+    $("staffBtn").hidden = me.role !== "manager";
+    $("login").hidden = true; $("app").hidden = false; $("loginMsg").textContent = "";
+    subscribe(); render(); bump();
+  });
+}
+
+function renderStaff(){
+  $("staffPick").innerHTML = staffList.length
+    ? staffList.map(s=>`<button class="btn" data-id="${s.id}">${esc(s.name)}</button>`).join("")
+    : `<p class="sum">No staff yet. Add the first manager (README step 4).</p>`;
+  $("slist").innerHTML = staffList.map(s=>`<li><span>${esc(s.name)} <small>${s.role==="manager"?"Manager":"Server"}</small></span>${me&&s.id!==me.id?`<button class="btn sm danger" data-del="${s.id}">Remove</button>`:""}</li>`).join("");
+}
+function showPick(){ picked = null; $("pickStep").hidden = false; $("pinStep").hidden = true; $("pin").value = ""; }
+$("staffPick").onclick = e => {
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  picked = staffList.find(s=>s.id===b.dataset.id);
+  $("loginMsg").textContent = ""; $("pinFor").textContent = `Enter PIN for ${picked.name}`;
+  $("pickStep").hidden = true; $("pinStep").hidden = false; $("pin").value = ""; $("pin").focus();
+};
+$("backBtn").onclick = () => { $("loginMsg").textContent = ""; showPick(); };
+$("pin").addEventListener("input", async () => {
+  const el = $("pin"); el.value = el.value.replace(/\D/g,"");
+  if (el.value.length !== 4 || !picked) return;
+  try { await signInWithEmailAndPassword(auth, picked.login, el.value + PIN_SUFFIX); }
+  catch (err) {
+    $("loginMsg").textContent = err.code === "auth/too-many-requests" ? "Too many wrong PINs. Wait a few minutes and try again." : "Wrong PIN. Try again.";
+    el.value = "";
+  }
+});
+$("outBtn").onclick = () => signOut(auth);
+
+// Lock after 5 idle minutes so a shared tablet never stays open
+const bump = () => { clearTimeout(idleT); if (me) idleT = setTimeout(()=>signOut(auth), 5*60*1000); };
+["pointerdown","keydown","scroll"].forEach(ev => addEventListener(ev, bump, { passive:true }));
+
+$("mineBtn").onclick = () => { mine = !mine; $("mineBtn").setAttribute("aria-pressed", mine); render(); };
+
+/* Manager: add / remove servers */
+$("staffBtn").onclick = () => { renderStaff(); $("sMsg").textContent = ""; $("staffDlg").showModal(); };
+$("sClose").onclick = () => $("staffDlg").close();
+$("addStaff").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("s_name").value.trim(), pin = $("s_pin").value, role = $("s_role").value, msg = $("sMsg");
+  msg.style.color = "";
+  if (!/^\d{4}$/.test(pin)) { msg.textContent = "PIN must be exactly 4 digits."; return; }
+  if (staffList.some(s=>s.name.toLowerCase()===name.toLowerCase())) { msg.textContent = "That name is already on the list."; return; }
+  const login = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}@staff.local`;
+  let sec;
+  try {
+    sec = initializeApp(firebaseConfig, "admin" + Date.now());
+    const a = getAuth(sec);
+    const cred = await createUserWithEmailAndPassword(a, login, pin + PIN_SUFFIX);
+    await setDoc(doc(db,"staff",cred.user.uid), { name, role, login });
+    await signOut(a);
+    $("addStaff").reset(); msg.style.color = "var(--seated)"; msg.textContent = `${name} added.`;
+  } catch { msg.textContent = "Couldn't add this person. Check your connection and that Email/Password sign-in is on."; }
+  finally { if (sec) deleteApp(sec); }
+});
+$("slist").onclick = async e => {
+  const id = e.target.dataset.del; if (!id) return;
+  const s = staffList.find(x=>x.id===id);
+  if (!confirm(`Remove ${s.name}? They will no longer be able to sign in.`)) return;
+  try { await deleteDoc(doc(db,"staff",id)); } catch { toast("Couldn't remove. Try again."); }
+};
+
+/* ---------- Data ---------- */
+function subscribe(){
+  if (unsub) unsub();
+  const start = iso(weekStart), end = iso(addDays(weekStart,6));
+  unsub = onSnapshot(query(col, where("date",">=",start), where("date","<=",end)),
+    snap => { all = snap.docs.map(d => ({ id:d.id, ...d.data() })); render(); },
+    err => toast("Can't load reservations. Check your connection and sign-in."));
+}
+
+/* ---------- Render ---------- */
+function render(){
+  const end = addDays(weekStart,6);
+  const o = { month:"short", day:"numeric" };
+  $("weekLabel").textContent = `${weekStart.toLocaleDateString(undefined,o)} – ${end.toLocaleDateString(undefined,{...o,year:"numeric"})}`;
+
+  const today = iso(new Date());
+  $("days").innerHTML = Array.from({length:7},(_,i)=>{
+    const d = addDays(weekStart,i), k = iso(d);
+    const n = all.filter(r=>r.date===k && r.status!=="cancelled").length;
+    return `<button class="day ${k===today?"today":""}" data-d="${k}" aria-pressed="${k===selected}">
+      <small>${d.toLocaleDateString(undefined,{weekday:"short"})}</small><b>${d.getDate()}</b><span class="n">${n?n+" res.":""}</span></button>`;
+  }).join("");
+
+  const q = $("q").value.trim().toLowerCase(), fs = $("fs").value;
+  const day = all.filter(r=>r.date===selected).sort((a,b)=>a.time.localeCompare(b.time)||String(a.table).localeCompare(String(b.table),undefined,{numeric:true}));
+  const rows = day.filter(r => (!fs||r.status===fs) && (!mine||r.server===me?.name) && (!q || [r.name,r.phone,r.table,r.server].join(" ").toLowerCase().includes(q)));
+
+  const live = day.filter(r=>!["cancelled","noshow"].includes(r.status));
+  const guests = live.reduce((s,r)=>s+Number(r.party||0),0);
+  const left = live.filter(r=>["reserved","arrived"].includes(r.status)).length;
+  $("sum").textContent = day.length ? `${live.length} reservations, ${guests} guests, ${left} still to be seated` : "";
+
+  $("list").innerHTML = rows.length ? rows.map(r=>{
+    const clash = day.find(o=>o.id!==r.id && String(o.table)===String(r.table) && !["cancelled","noshow","completed"].includes(o.status) && !["cancelled","noshow","completed"].includes(r.status) && Math.abs(mins(o.time)-mins(r.time))<CONFLICT_MIN);
+    return `<li class="res" data-s="${r.status}" data-id="${r.id}">
+      <span class="time">${fmtTime(r.time)}</span>
+      <span class="nm">${esc(r.name)} <span style="font-weight:400;color:var(--muted)">party of ${esc(r.party)}</span></span>
+      <span class="tbl">Table ${esc(r.table)}</span>
+      <span class="meta">Server: ${esc(r.server||"Unassigned")}${r.notes?" • "+esc(r.notes):""}</span>
+      ${clash?`<span class="warn">Table ${esc(r.table)} is also booked at ${fmtTime(clash.time)}</span>`:""}
+      <div class="row2">
+        <select data-act="status" aria-label="Status for ${esc(r.name)}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===r.status?"selected":""}>${v}</option>`).join("")}</select>
+        ${r.phone?`<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`:""}
+        <span class="spacer"></span>
+        <button class="btn sm" data-act="edit">Edit</button>
+      </div></li>`;
+  }).join("") : `<li class="empty">${day.length?"No reservations match your search.":"No reservations for this day. Tap New reservation to add one."}</li>`;
+
+  $("servers").innerHTML = [...new Set([...staffList.map(s=>s.name),...all.map(r=>r.server).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join("");
+}
+
+/* ---------- Events ---------- */
+$("days").onclick = e => { const b=e.target.closest(".day"); if(b){ selected=b.dataset.d; render(); } };
+$("q").oninput = render; $("fs").onchange = render;
+const shift = n => { weekStart = addDays(weekStart,n); selected = iso(weekStart); subscribe(); render(); };
+$("prevW").onclick = () => shift(-7); $("nextW").onclick = () => shift(7);
+$("thisW").onclick = () => { weekStart = mondayOf(new Date()); selected = iso(new Date()); subscribe(); render(); };
+
+$("list").addEventListener("change", async e => {
+  if (e.target.dataset.act!=="status") return;
+  const id = e.target.closest(".res").dataset.id;
+  try { await updateDoc(doc(db,"reservations",id), { status:e.target.value, updatedAt:serverTimestamp() }); }
+  catch { toast("Couldn't update status. Try again."); }
+});
+$("list").addEventListener("click", e => {
+  if (e.target.dataset.act!=="edit") return;
+  openForm(all.find(r=>r.id===e.target.closest(".res").dataset.id));
+});
+
+/* ---------- Form ---------- */
+$("fs").innerHTML += Object.entries(STATUS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+$("f_status").innerHTML = Object.entries(STATUS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+
+function openForm(r){
+  editingId = r?.id || null;
+  $("dlgTitle").textContent = r ? "Edit reservation" : "New reservation";
+  $("delBtn").hidden = !r; $("fMsg").textContent = "";
+  $("f_date").value = r?.date || selected; $("f_time").value = r?.time || "";
+  $("f_table").value = r?.table || ""; $("f_party").value = r?.party || "";
+  $("f_name").value = r?.name || ""; $("f_phone").value = r?.phone || "";
+  $("f_server").value = r?.server || (me?.role==="server" ? me.name : ""); $("f_status").value = r?.status || "reserved";
+  $("f_notes").value = r?.notes || "";
+  $("dlg").showModal();
+}
+$("addBtn").onclick = () => openForm(null);
+$("cancelBtn").onclick = () => $("dlg").close();
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const data = {
+    date:$("f_date").value, time:$("f_time").value, table:$("f_table").value.trim(),
+    party:Number($("f_party").value), name:$("f_name").value.trim(), phone:$("f_phone").value.trim(),
+    server:$("f_server").value.trim(), status:$("f_status").value, notes:$("f_notes").value.trim()
+  };
+  // Double-booking check against the visible week
+  const clash = all.find(o=>o.id!==editingId && o.date===data.date && String(o.table)===data.table && !["cancelled","noshow","completed"].includes(o.status) && Math.abs(mins(o.time)-mins(data.time))<CONFLICT_MIN);
+  if (clash && $("fMsg").dataset.ok!==data.date+data.time+data.table){
+    $("fMsg").textContent = `Table ${data.table} is already booked at ${fmtTime(clash.time)} for ${clash.name}. Tap Save again to book it anyway.`;
+    $("fMsg").dataset.ok = data.date+data.time+data.table; return;
+  }
+  try {
+    if (editingId) await updateDoc(doc(db,"reservations",editingId), { ...data, updatedAt:serverTimestamp() });
+    else await addDoc(col, { ...data, createdAt:serverTimestamp(), createdBy:me.name });
+    $("fMsg").dataset.ok = "";
+    $("dlg").close();
+    // jump to the saved day/week so it's visible
+    const d = parse(data.date), ws = mondayOf(d);
+    selected = data.date;
+    if (iso(ws)!==iso(weekStart)){ weekStart = ws; subscribe(); }
+    render(); toast("Reservation saved");
+  } catch { $("fMsg").textContent = "Couldn't save. Check your connection and try again."; }
+});
+
+$("delBtn").onclick = async () => {
+  if (!confirm("Delete this reservation? This can't be undone. To keep a record, set the status to Cancelled instead.")) return;
+  try { await deleteDoc(doc(db,"reservations",editingId)); $("dlg").close(); toast("Reservation deleted"); }
+  catch { toast("Couldn't delete. Try again."); }
+};
+
+function toast(t){ const el=$("toast"); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,2600); }
+render();
+</script>
+</body>
+</html>
