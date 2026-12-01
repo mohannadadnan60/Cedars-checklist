@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reservation checklist</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f5c55">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reservations">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
@@ -82,6 +88,24 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .badge.hk{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 .badge.hk input{width:auto;margin:0}
 .hist{font-size:.85rem;color:var(--muted);margin:6px 0 0;padding-left:18px}
+.seg .btn{padding:9px 6px;font-size:.9rem}
+.menu .btn{width:100%;text-align:left}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px}
+.notes summary{font-weight:700;cursor:pointer}
+.noteadd{display:flex;gap:8px;margin:8px 0}
+.noteadd input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px}
+.blockbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.chk{display:flex;gap:10px;align-items:center}.chk input{width:auto}
+#printArea{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  #boot,#login,#app,dialog,.toast{display:none!important}
+  #printArea{display:block;color:#000;font:12px/1.35 var(--sans)}
+  #printArea h1{font:700 18px var(--serif);margin:0 0 4px}
+  #printArea table{width:100%;border-collapse:collapse;margin-top:8px}
+  #printArea th,#printArea td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
+  #printArea .box{width:34px}
+}
 .boot{text-align:center;color:var(--muted);padding:30vh 24px 0;max-width:420px;margin:0 auto}
 .btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:14px 0}
@@ -119,12 +143,17 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" id="addBtn">New reservation</button>
       <button class="btn" id="mineBtn" aria-pressed="false">My tables</button>
-      <button class="btn" id="staffBtn" hidden>Servers</button>
-      <button class="btn" id="expBtn" hidden>Export</button>
+      <button class="btn" id="moreBtn">More</button>
       <button class="btn" id="outBtn">Lock</button>
     </div>
   </header>
   <p class="sum" id="who" style="margin:6px 0 0"></p>
+
+  <details class="notes" id="notesBox">
+    <summary>Shift notes <span id="noteCount"></span></summary>
+    <div class="noteadd"><input id="noteIn" maxlength="200" placeholder="Note for the next shift" aria-label="New shift note"><button class="btn sm primary" id="noteAdd">Add</button></div>
+    <ul class="slist" id="noteList"></ul>
+  </details>
 
   <div class="weeknav">
     <button class="btn sm" id="prevW" aria-label="Previous week">Prev</button>
@@ -140,8 +169,10 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
   <div class="seg">
     <button class="btn" id="tabRes" aria-pressed="true">Reservations</button>
     <button class="btn" id="tabWl" aria-pressed="false">Waitlist <span id="wlCount"></span></button>
+    <button class="btn" id="tabHk" aria-pressed="false">Hookah <span id="hkCount"></span></button>
   </div>
   <p class="alert" id="lateBar" hidden role="status"></p>
+  <div class="blockbar" id="blockBar" hidden></div>
 
   <div class="tools">
     <input id="q" type="search" placeholder="Search name, phone, table, server" aria-label="Search">
@@ -184,6 +215,55 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
       <button type="submit" class="btn primary">Save reservation</button>
     </div>
   </form>
+</dialog>
+<div id="printArea"></div>
+<dialog id="moreDlg">
+  <div class="menu" style="padding:18px;display:grid;gap:8px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0 0 4px">More</h2>
+    <button class="btn" id="printBtn">Print this day</button>
+    <button class="btn" id="alertBtn">Alerts (sound and vibration)</button>
+    <button class="btn" id="trashBtn">Trash (restore deleted)</button>
+    <button class="btn" id="installBtn">Install on home screen</button>
+    <button class="btn" id="blockBtn" hidden>Block a table</button>
+    <button class="btn" id="staffBtn" hidden>Servers and PINs</button>
+    <button class="btn" id="expBtn" hidden>Export backup (CSV)</button>
+    <button class="btn" id="moreClose">Close</button>
+  </div>
+</dialog>
+<dialog id="alertDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0">Alerts on this device</h2>
+    <label class="chk"><input type="checkbox" id="a_snd"> Sound</label>
+    <label class="chk"><input type="checkbox" id="a_vib"> Vibration <small>(Android only, iPhone doesn't support it)</small></label>
+    <p class="sum">You get an alert when a reservation runs late, someone joins the waitlist, or a hookah prep is requested. The app must be open.</p>
+    <div class="actions"><button class="btn" id="a_test">Test</button><button class="btn primary" id="a_close">Done</button></div>
+  </div>
+</dialog>
+<dialog id="blockDlg">
+  <form id="blockForm" method="dialog">
+    <h2>Block a table</h2>
+    <div class="g2"><label>Table number <input id="b_table" required maxlength="6"></label><label>Date <input id="b_date" type="date" required></label></div>
+    <div class="g2"><label>From (optional) <input id="b_from" type="time"></label><label>To (optional) <input id="b_to" type="time"></label></div>
+    <label>Reason <input id="b_reason" maxlength="60" placeholder="Private event, broken chair"></label>
+    <p class="msg" id="bMsg" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" id="bCancel">Cancel</button><button class="btn primary" type="submit">Block table</button></div>
+  </form>
+</dialog>
+<dialog id="trashDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0">Trash</h2>
+    <p class="sum" style="margin:0">Deleted reservations can be restored.</p>
+    <ul class="slist" id="trashList"></ul>
+    <div class="actions"><button class="btn danger" id="emptyTrash" hidden>Empty trash</button><span class="spacer"></span><button class="btn" id="trashClose">Close</button></div>
+  </div>
+</dialog>
+<dialog id="installDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0">Install on home screen</h2>
+    <p><b>iPhone or iPad:</b> open this page in Safari, tap the Share button, then <b>Add to Home Screen</b>, then <b>Add</b>.</p>
+    <p><b>Android:</b> in Chrome, tap the menu (three dots), then <b>Install app</b> or <b>Add to Home screen</b>.</p>
+    <div class="actions"><button class="btn primary" id="installClose">Got it</button></div>
+  </div>
 </dialog>
 <dialog id="wlDlg">
   <form id="wlForm" method="dialog">
@@ -231,7 +311,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const col = collection(db, "reservations");
-const wlCol = collection(db, "waitlist");
+const wlCol = collection(db, "waitlist"), blocksCol = collection(db, "blocks"), notesCol = collection(db, "notes");
 
 const STATUS = { reserved:"Reserved", arrived:"Arrived", seated:"Seated", completed:"Completed", noshow:"No-show", cancelled:"Cancelled" };
 const CONFLICT_MIN = 90; // same table closer than this = warning
@@ -246,12 +326,47 @@ const fmtTime = t => { const [h,m]=t.split(":").map(Number); return `${(h%12)||1
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const LATE_MIN = 15, LONG_MIN = 90;
+const store = { get:k=>{ try { return localStorage.getItem(k); } catch { return null; } }, set:(k,v)=>{ try { localStorage.setItem(k,v); } catch {} } };
+let sndOn = store.get("snd") !== "0", vibOn = store.get("vib") !== "0", actx;
+const seen = { late:new Set(), wl:new Set(), hk:new Set() }, loaded = { res:false, wl:false };
+let primed = false;
+const beep = () => { try {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.resume) actx.resume();
+  const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = .2;
+  o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .3);
+} catch {} };
+const ping = msg => { toast(msg); if (sndOn) beep(); if (vibOn && navigator.vibrate) navigator.vibrate([200,100,200]); };
+addEventListener("pointerdown", () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {} }, { once:true });
+const blockAt = (date, table, time) => blocks.find(b=>b.date===date && String(b.table)===String(table) && (!b.from || (mins(time)>=mins(b.from) && mins(time)<=mins(b.to||"23:59"))));
+function checkAlerts(late){
+  if (!me || !loaded.res || !loaded.wl) return;
+  const today = iso(new Date()), fresh = [];
+  const items = [
+    ...late.map(r=>["late", r.id, `${r.name} is ${dur(lateBy(r)*60000)} late (table ${r.table})`]),
+    ...wl.filter(w=>w.status==="waiting" && w.date===today && w.by!==me.name).map(w=>["wl", w.id, `New on waitlist: ${w.name} (${w.party})`]),
+    ...all.filter(r=>r.hookah && !r.hookahDone && r.date===today && r.history?.slice(-1)[0]?.by!==me.name).map(r=>["hk", r.id, `Hookah prep: ${r.hookah} (table ${r.table})`])
+  ];
+  for (const [k,id,msg] of items) if (!seen[k].has(id)) { seen[k].add(id); fresh.push(msg); }
+  if (primed && fresh.length) ping(fresh[0] + (fresh.length>1 ? ` (+${fresh.length-1} more)` : ""));
+  primed = true;
+}
+const hkHtml = day => {
+  const items = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)).sort((a,b)=>(+!!a.hookahDone)-(+!!b.hookahDone) || a.time.localeCompare(b.time));
+  return items.length ? items.map(r=>`<li class="res" data-s="${r.hookahDone?"completed":"reserved"}" data-id="${r.id}">
+    <span class="time">${fmtTime(r.time)}</span>
+    <span class="nm">Table ${esc(r.table)} · ${esc(r.name)}</span>
+    <span class="tbl">${esc(r.party)} guests</span>
+    <span class="meta" style="color:var(--ink);font-weight:600">${esc(r.hookah)}</span>
+    <div class="row2"><label class="badge hk ${r.hookahDone?"ok":"pend"}"><input type="checkbox" data-act="hk" ${r.hookahDone?"checked":""}> ${r.hookahDone?"Prepared":"Mark prepared"}</label><span class="spacer"></span><span class="sum" style="margin:0">Server: ${esc(r.server||"Unassigned")}</span></div></li>`).join("")
+    : `<li class="empty">No hookah prep for this day.</li>`;
+};
 const FIELDS = { date:"date", time:"time", table:"table", party:"party size", name:"name", phone:"phone", server:"server", status:"status", notes:"notes", hookah:"hookah prep" };
 const hist = t => ({ by: me?.name || "?", at: Date.now(), t });
 const dur = ms => { const m = Math.max(0,Math.round(ms/60000)); return m<60 ? `${m} min` : `${Math.floor(m/60)}h ${m%60}m`; };
 const lateBy = r => { if (r.status!=="reserved" || r.date!==iso(new Date())) return 0; const n=new Date(); return n.getHours()*60+n.getMinutes()-mins(r.time); };
 const badges = r => {
-  const b = [], late = lateBy(r);
+  const b = [], late = lateBy(r), bl = blockAt(r.date, r.table, r.time);
+  if (bl && !["cancelled","noshow","completed"].includes(r.status)) b.push(`<span class="badge late">Table blocked${bl.reason?": "+esc(bl.reason):""}</span>`);
   if (late>=LATE_MIN) b.push(`<span class="badge late">Late ${dur(late*60000)}</span>`);
   if (r.status==="seated" && r.seatedAt){ const ms=Date.now()-r.seatedAt; b.push(`<span class="badge ${ms>LONG_MIN*60000?"late":"ok"}">Seated ${dur(ms)}</span>`); }
   if (r.status==="completed" && r.seatedAt && r.doneAt) b.push(`<span class="badge">Stayed ${dur(r.doneAt-r.seatedAt)}</span>`);
@@ -272,7 +387,7 @@ let weekStart = mondayOf(new Date());
 let selected = iso(new Date());
 let all = [];           // reservations in the visible week
 let unsub = null;
-let editingId = null, tab = "res", wl = [], wlFrom = null;
+let editingId = null, tab = "res", wl = [], wlFrom = null, blocks = [], notes = [], trash = [];
 
 /* ---------- Staff + PIN sign-in ---------- */
 const PIN_SUFFIX = "-rsv"; // Firebase needs 6+ characters, so the 4 digit PIN gets a fixed tail
@@ -288,7 +403,7 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
   onAuthStateChanged(auth, async user => {
     $("boot").hidden = true;
     if (!user) {
-      me = null; all = []; wl = []; if (unsub) { unsub(); unsub = null; }
+      me = null; all = []; wl = []; blocks = []; notes = []; trash = []; if (unsub) { unsub(); unsub = null; }
       clearTimeout(idleT); $("app").hidden = true; $("login").hidden = false; showPick(); return;
     }
     try {
@@ -299,7 +414,7 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
     mine = me.role !== "manager";
     $("mineBtn").setAttribute("aria-pressed", mine);
     $("who").textContent = `Signed in as ${me.name}`;
-    $("staffBtn").hidden = $("expBtn").hidden = me.role !== "manager";
+    $("staffBtn").hidden = $("expBtn").hidden = $("blockBtn").hidden = me.role !== "manager";
     $("login").hidden = true; $("app").hidden = false; $("loginMsg").textContent = "";
     subscribe(); render(); bump();
   });
@@ -375,13 +490,17 @@ $("slist").onclick = async e => {
 /* ---------- Data ---------- */
 function subscribe(){
   if (unsub) unsub();
+  loaded.res = loaded.wl = false; primed = false; Object.values(seen).forEach(x=>x.clear());
   const start = iso(weekStart), end = iso(addDays(weekStart,6));
-  const u1 = onSnapshot(query(col, where("date",">=",start), where("date","<=",end)),
-    snap => { all = snap.docs.map(d => ({ id:d.id, ...d.data() })); render(); },
+  const rng = c => query(c, where("date",">=",start), where("date","<=",end));
+  const u1 = onSnapshot(rng(col),
+    snap => { all = snap.docs.map(d => ({ id:d.id, ...d.data() })).filter(r=>!r.deleted); loaded.res = true; render(); },
     err => toast("Can't load reservations. Check your connection and sign-in."));
-  const u2 = onSnapshot(query(wlCol, where("date",">=",start), where("date","<=",end)),
-    snap => { wl = snap.docs.map(d => ({ id:d.id, ...d.data() })); render(); }, () => {});
-  unsub = () => { u1(); u2(); };
+  const u2 = onSnapshot(rng(wlCol), snap => { wl = snap.docs.map(d => ({ id:d.id, ...d.data() })); loaded.wl = true; render(); }, () => {});
+  const u3 = onSnapshot(rng(blocksCol), snap => { blocks = snap.docs.map(d => ({ id:d.id, ...d.data() })); render(); }, () => {});
+  const u4 = onSnapshot(query(notesCol, where("done","==",false)), snap => { notes = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=>b.at-a.at); renderNotes(); }, () => {});
+  const u5 = onSnapshot(query(col, where("deleted","==",true)), snap => { trash = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0)); if ($("trashDlg").open) renderTrash(); }, () => {});
+  unsub = () => [u1,u2,u3,u4,u5].forEach(u=>u());
 }
 
 /* ---------- Render ---------- */
@@ -408,15 +527,22 @@ function render(){
   $("sum").textContent = day.length ? `${live.length} reservations, ${guests} guests, ${left} still to be seated${live.some(r=>r.hookah&&!r.hookahDone)?`, ${live.filter(r=>r.hookah&&!r.hookahDone).length} hookah prep pending`:""}` : "";
 
   $("addBtn").textContent = tab==="wl" ? "Add to waitlist" : "New reservation";
-  document.querySelector(".tools").hidden = tab==="wl";
+  document.querySelector(".tools").hidden = tab!=="res";
   const waiting = wl.filter(w=>w.date===selected && w.status==="waiting").sort((a,b)=>a.addedAt-b.addedAt);
   $("wlCount").textContent = waiting.length ? `(${waiting.length})` : "";
-  $("tabRes").setAttribute("aria-pressed", tab==="res"); $("tabWl").setAttribute("aria-pressed", tab==="wl");
+  $("tabRes").setAttribute("aria-pressed", tab==="res"); $("tabWl").setAttribute("aria-pressed", tab==="wl"); $("tabHk").setAttribute("aria-pressed", tab==="hk");
   if (tab==="wl") $("sum").textContent = waiting.length ? `${waiting.length} waiting, ${waiting.reduce((n,w)=>n+Number(w.party||0),0)} guests` : "";
+  const hkAll = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)), hkPend = hkAll.filter(r=>!r.hookahDone).length;
+  $("hkCount").textContent = hkPend ? `(${hkPend})` : "";
+  if (tab==="hk") $("sum").textContent = hkAll.length ? `${hkPend} to prepare, ${hkAll.length-hkPend} done` : "";
+  const dayBlocks = blocks.filter(b=>b.date===selected);
+  $("blockBar").hidden = !dayBlocks.length;
+  $("blockBar").innerHTML = dayBlocks.map(b=>`<span class="badge late">Table ${esc(b.table)} blocked${b.from?` ${fmtTime(b.from)}–${fmtTime(b.to||"23:59")}`:" all day"}${b.reason?" · "+esc(b.reason):""}${me?.role==="manager"?` <button class="btn sm" data-unblock="${b.id}" style="padding:1px 8px">Unblock</button>`:""}</span>`).join("");
   const late = all.filter(r=>lateBy(r)>=LATE_MIN);
   $("lateBar").hidden = !late.length;
   $("lateBar").textContent = `${late.length} reservation${late.length>1?"s are":" is"} ${LATE_MIN}+ min late: ${late.map(r=>r.name).join(", ")}`;
-  $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : rows.length ? rows.map(r=>{
+  checkAlerts(late);
+  $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : tab==="hk" ? hkHtml(day) : rows.length ? rows.map(r=>{
     const clash = day.find(o=>o.id!==r.id && String(o.table)===String(r.table) && !["cancelled","noshow","completed"].includes(o.status) && !["cancelled","noshow","completed"].includes(r.status) && Math.abs(mins(o.time)-mins(r.time))<CONFLICT_MIN);
     return `<li class="res" data-s="${r.status}" data-id="${r.id}">
       <span class="time">${fmtTime(r.time)}</span>
@@ -503,6 +629,8 @@ $("form").addEventListener("submit", async e => {
     party:Number($("f_party").value), name:$("f_name").value.trim(), phone:$("f_phone").value.trim(),
     server:$("f_server").value.trim(), status:$("f_status").value, notes:$("f_notes").value.trim(), hookah:$("f_hookah").value.trim()
   };
+  const bkey = data.date+data.time+data.table, blk = blockAt(data.date, data.table, data.time);
+  if (blk && $("fMsg").dataset.ok!==bkey){ $("fMsg").textContent = `Table ${data.table} is blocked${blk.reason?" ("+blk.reason+")":""}. Tap Save again to book it anyway.`; $("fMsg").dataset.ok = bkey; return; }
   // Double-booking check against the visible week
   const clash = all.find(o=>o.id!==editingId && o.date===data.date && String(o.table)===data.table && !["cancelled","noshow","completed"].includes(o.status) && Math.abs(mins(o.time)-mins(data.time))<CONFLICT_MIN);
   if (clash && $("fMsg").dataset.ok!==data.date+data.time+data.table){
@@ -538,10 +666,16 @@ $("form").addEventListener("submit", async e => {
   } catch { $("fMsg").textContent = "Couldn't save. Check your connection and try again."; }
 });
 
+const restore = async id => {
+  try { await updateDoc(doc(db,"reservations",id), { deleted:false, history:arrayUnion(hist("Restored from trash")) }); toast("Reservation restored"); }
+  catch { toast("Couldn't restore. Try again."); }
+};
 $("delBtn").onclick = async () => {
-  if (!confirm("Delete this reservation? This can't be undone. To keep a record, set the status to Cancelled instead.")) return;
-  try { await deleteDoc(doc(db,"reservations",editingId)); $("dlg").close(); toast("Reservation deleted"); }
-  catch { toast("Couldn't delete. Try again."); }
+  const id = editingId;
+  try {
+    await updateDoc(doc(db,"reservations",id), { deleted:true, deletedAt:Date.now(), deletedBy:me.name, history:arrayUnion(hist("Deleted")) });
+    $("dlg").close(); toast("Reservation deleted", { label:"Undo", fn:()=>restore(id) });
+  } catch { toast("Couldn't delete. Try again."); }
 };
 
 $("wlCancel").onclick = () => $("wlDlg").close();
@@ -558,7 +692,7 @@ $("addBtn").onclick = () => tab==="wl" ? $("wlDlg").showModal() : openForm(null)
 $("expBtn").onclick = async () => {
   try {
     const snap = await getDocs(col);
-    const rows = snap.docs.map(d=>d.data()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+    const rows = snap.docs.map(d=>d.data()).filter(r=>!r.deleted).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     const cell = v => { v = String(v ?? ""); if (/^[=+\-@]/.test(v)) v = "'" + v; return `"${v.replace(/"/g,'""')}"`; };
     const head = ["Date","Time","Table","Name","People","Phone","Server","Status","Notes","Hookah prep","Hookah done","Created by"];
     const lines = [head.join(",")].concat(rows.map(r=>[r.date,r.time,r.table,r.name,r.party,r.phone,r.server,STATUS[r.status]||r.status,r.notes,r.hookah,r.hookahDone?"yes":"",r.createdBy].map(cell).join(",")));
@@ -569,7 +703,93 @@ $("expBtn").onclick = async () => {
   } catch { toast("Couldn't export. Try again."); }
 };
 
-function toast(t){ const el=$("toast"); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,2600); }
+/* ---------- More menu ---------- */
+$("moreBtn").onclick = () => $("moreDlg").showModal();
+$("moreClose").onclick = () => $("moreDlg").close();
+$("moreDlg").addEventListener("click", e => { if (e.target.closest("button") && e.target.id!=="moreClose") $("moreDlg").close(); });
+
+/* Hookah tab */
+$("tabHk").onclick = () => { tab="hk"; render(); };
+
+/* Shift notes */
+const renderNotes = () => {
+  $("noteCount").textContent = notes.length ? `(${notes.length})` : "";
+  $("noteList").innerHTML = notes.length ? notes.map(n=>`<li><span>${esc(n.text)}<br><small>${esc(n.by)} · ${new Date(n.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}</small></span><button class="btn sm" data-done="${n.id}">Done</button></li>`).join("") : `<li><small>No open notes.</small></li>`;
+};
+const addNote = async () => {
+  const t = $("noteIn").value.trim(); if (!t) return;
+  try { await addDoc(notesCol, { text:t, by:me.name, at:Date.now(), done:false }); $("noteIn").value = ""; }
+  catch { toast("Couldn't add the note. Try again."); }
+};
+$("noteAdd").onclick = addNote;
+$("noteIn").addEventListener("keydown", e => { if (e.key==="Enter") addNote(); });
+$("noteList").onclick = async e => {
+  const id = e.target.dataset.done; if (!id) return;
+  try { await updateDoc(doc(db,"notes",id), { done:true, doneBy:me.name, doneAt:Date.now() }); } catch { toast("Couldn't update. Try again."); }
+};
+
+/* Blocked tables */
+$("blockBtn").onclick = () => { $("bMsg").textContent = ""; $("b_date").value = selected; $("blockDlg").showModal(); };
+$("bCancel").onclick = () => $("blockDlg").close();
+$("blockForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const from = $("b_from").value, to = $("b_to").value;
+  if ((from && !to) || (!from && to)) { $("bMsg").textContent = "Set both From and To, or leave both empty to block all day."; return; }
+  try {
+    await addDoc(blocksCol, { date:$("b_date").value, table:$("b_table").value.trim(), from, to, reason:$("b_reason").value.trim(), by:me.name });
+    $("blockForm").reset(); $("blockDlg").close(); toast("Table blocked");
+  } catch { $("bMsg").textContent = "Couldn't block the table. Try again."; }
+});
+$("blockBar").onclick = async e => {
+  const id = e.target.dataset.unblock; if (!id) return;
+  try { await deleteDoc(doc(db,"blocks",id)); toast("Table unblocked"); } catch { toast("Couldn't unblock. Try again."); }
+};
+
+/* Trash */
+const renderTrash = () => {
+  $("trashList").innerHTML = trash.length ? trash.map(r=>`<li><span>${esc(r.name)} · ${esc(r.date)} ${fmtTime(r.time)} · table ${esc(r.table)}<br><small>Deleted by ${esc(r.deletedBy||"?")}${r.deletedAt?" · "+new Date(r.deletedAt).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""}</small></span><button class="btn sm" data-restore="${r.id}">Restore</button></li>`).join("") : `<li><small>Trash is empty.</small></li>`;
+  $("emptyTrash").hidden = me?.role!=="manager" || !trash.length;
+};
+$("trashBtn").onclick = () => { renderTrash(); $("trashDlg").showModal(); };
+$("trashClose").onclick = () => $("trashDlg").close();
+$("trashList").onclick = e => { const id = e.target.dataset.restore; if (id) restore(id); };
+$("emptyTrash").onclick = async () => {
+  if (!confirm(`Permanently delete ${trash.length} reservation(s)? This can't be undone.`)) return;
+  try { for (const r of trash) await deleteDoc(doc(db,"reservations",r.id)); toast("Trash emptied"); } catch { toast("Couldn't empty the trash. Try again."); }
+};
+
+/* Alerts settings */
+$("alertBtn").onclick = () => { $("a_snd").checked = sndOn; $("a_vib").checked = vibOn; $("alertDlg").showModal(); };
+$("a_snd").onchange = e => { sndOn = e.target.checked; store.set("snd", sndOn ? "1" : "0"); };
+$("a_vib").onchange = e => { vibOn = e.target.checked; store.set("vib", vibOn ? "1" : "0"); };
+$("a_test").onclick = () => ping("Test alert");
+$("a_close").onclick = () => $("alertDlg").close();
+
+/* Print this day */
+$("printBtn").onclick = () => {
+  const day = all.filter(r=>r.date===selected).sort((a,b)=>a.time.localeCompare(b.time)||String(a.table).localeCompare(String(b.table),undefined,{numeric:true}));
+  const live = day.filter(r=>!["cancelled","noshow"].includes(r.status)), guests = live.reduce((n,r)=>n+Number(r.party||0),0);
+  const bl = blocks.filter(b=>b.date===selected);
+  $("printArea").innerHTML = `<h1>Reservations: ${parse(selected).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</h1>
+    <p>${live.length} reservations, ${guests} guests${bl.length?" · Blocked: "+bl.map(b=>`Table ${esc(b.table)}${b.from?` ${fmtTime(b.from)}–${fmtTime(b.to||"23:59")}`:" all day"}${b.reason?" ("+esc(b.reason)+")":""}`).join("; "):""}</p>
+    <table><thead><tr><th>Time</th><th>Table</th><th>Name</th><th>People</th><th>Phone</th><th>Server</th><th>Status</th><th>Notes / hookah</th><th>Here</th></tr></thead><tbody>${
+    day.map(r=>`<tr><td>${fmtTime(r.time)}</td><td>${esc(r.table)}</td><td>${esc(r.name)}</td><td>${esc(r.party)}</td><td>${esc(r.phone)}</td><td>${esc(r.server)}</td><td>${STATUS[r.status]||""}</td><td>${esc(r.notes)}${r.hookah?` Hookah: ${esc(r.hookah)}`:""}</td><td class="box"></td></tr>`).join("") || `<tr><td colspan="9">No reservations.</td></tr>`}</tbody></table>`;
+  window.print();
+};
+
+/* Install on home screen */
+let deferredInstall = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; });
+if (window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone) $("installBtn").hidden = true;
+$("installBtn").onclick = () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else $("installDlg").showModal(); };
+$("installClose").onclick = () => $("installDlg").close();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+function toast(t, act){
+  const el = $("toast"); el.textContent = t + " ";
+  if (act) { const b = document.createElement("button"); b.className = "btn sm"; b.textContent = act.label; b.style.marginLeft = "8px"; b.onclick = () => { act.fn(); el.hidden = true; }; el.appendChild(b); }
+  el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(()=>el.hidden = true, act ? 8000 : 2600);
+}
 setInterval(()=>{ if (me && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('select,input,textarea')) render(); }, 30000);
 render();
 </script>
