@@ -352,7 +352,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 
 /* Firebase web config for cedars-table-checklist */
 const firebaseConfig = {
-  apiKey: "AIzaSyD8v8gWetnwGu0k1_v0EwidiqvxpT7hc6ki",
+  apiKey: "AIzaSyD8v8gWetnwGu0k1_v0EwidiqvxpT7hc6k",
   authDomain: "cedars-table-checklist.firebaseapp.com",
   projectId: "cedars-table-checklist",
   appId: "1:889268390523:web:3dc563416e9bac78a4f0de"
@@ -546,7 +546,15 @@ $("pin").addEventListener("input", async () => {
   if (el.value.length !== 4 || !picked) return;
   try { await signInWithEmailAndPassword(auth, picked.login, el.value + PIN_SUFFIX); }
   catch (err) {
-    $("loginMsg").textContent = err.code === "auth/too-many-requests" ? "Too many wrong PINs. Wait a few minutes and try again." : "Wrong PIN. Try again.";
+    console.error("Sign-in failed:", err.code, err.message);
+    const c = err.code || "";
+    $("loginMsg").textContent =
+      c === "auth/too-many-requests" ? "Too many wrong PINs. Wait a few minutes and try again." :
+      c === "auth/network-request-failed" ? "No internet connection. Check your signal and try again." :
+      c.includes("api-key") ? "Firebase key problem. The apiKey in index.html is not valid (" + c + ")." :
+      c === "auth/operation-not-allowed" ? "Email/Password sign-in is turned off in Firebase Authentication." :
+      ["auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-login-credentials"].includes(c) ? "Wrong PIN. Try again." :
+      "Couldn't sign in (" + (c || "unknown error") + ").";
     el.value = "";
   }
 });
