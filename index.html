@@ -27,7 +27,7 @@
 html{font-size:16px;-webkit-text-size-adjust:100%}
 html[data-size=large]{font-size:18px}
 html[data-size=xl]{font-size:20px}
-html,body{margin:0}
+html,body{margin:0;max-width:100%;overflow-x:hidden}
 body{background:var(--bg);color:var(--ink);font:1rem/1.4 var(--sans);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -102,7 +102,7 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .chk{display:flex;gap:10px;align-items:center}.chk input{width:auto}
 html,body,button,a,label,input,select,textarea,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:max(16px,1rem)}
-.btn{min-height:44px}.btn.sm{min-height:36px}.btn:active{transform:scale(.98)}
+.btn{min-height:44px}.btn.sm{min-height:36px}.btn:active{opacity:.8}
 form input,form select,form textarea{min-height:44px}
 .row2 select{min-height:40px}
 .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
@@ -444,6 +444,9 @@ const beep = () => { try {
   o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .3);
 } catch {} };
 const ping = msg => { toast(msg); if (sndOn) beep(); if (vibOn && navigator.vibrate) navigator.vibrate([200,100,200]); };
+["gesturestart","gesturechange","gestureend"].forEach(g => document.addEventListener(g, e => e.preventDefault()));
+let lastTap = 0;
+document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTap < 350 && !e.target.closest("input,textarea,select")) e.preventDefault(); lastTap = n; }, { passive:false });
 addEventListener("pointerdown", () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {} }, { once:true });
 const blockAt = (date, table, time) => blocks.find(b=>b.date===date && String(b.table)===String(table) && (!b.from || (mins(time)>=mins(b.from) && mins(time)<=mins(b.to||"23:59"))));
 function checkAlerts(late){
