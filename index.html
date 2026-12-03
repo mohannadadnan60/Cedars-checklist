@@ -6,6 +6,7 @@
 <title>Reservation checklist</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f5c55">
+<script>try{var d=document.documentElement,t=localStorage.getItem("theme"),z=localStorage.getItem("tsize");if(t&&t!=="auto")d.dataset.theme=t;if(z&&z!=="normal")d.dataset.size=z}catch(e){}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,16 +16,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#eef1ee; --card:#fff; --ink:#13211f; --muted:#5d6b68; --line:#d5dcd8; --brand:#0f5c55;
+  --bg:#eef1ee; --card:#fff; --ink:#13211f; --muted:#5d6b68; --line:#d5dcd8; --brand:#0f5c55; --on:#fff; --accent:#E9B44C; color-scheme:light dark;
   --reserved:#b7791f; --arrived:#2b6cb0; --seated:#2f855a; --done:#718096; --noshow:#c53030; --cancelled:#a0aec0;
   --sans:"Instrument Sans",system-ui,sans-serif; --serif:"Newsreader",Georgia,serif;
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#0f1715; --card:#18231f; --ink:#e8efec; --muted:#97a6a1; --line:#2a3a35; --brand:#4fb3a6;}
+  :root{--bg:#0f1715; --card:#18231f; --ink:#e8efec; --muted:#97a6a1; --line:#2a3a35; --brand:#4fb3a6; --on:#0f1715;}
 }
 *{box-sizing:border-box}
+html{font-size:16px;-webkit-text-size-adjust:100%}
+html[data-size=large]{font-size:18px}
+html[data-size=xl]{font-size:20px}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--sans);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body{background:var(--bg);color:var(--ink);font:1rem/1.4 var(--sans);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
@@ -32,7 +36,7 @@ button{cursor:pointer}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 h1{font:700 1.7rem/1.1 var(--serif);margin:0}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600}
-.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .btn.danger{color:var(--noshow)}
 .btn.sm{padding:6px 10px;font-size:.85rem}
 .weeknav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px;gap:8px}
@@ -42,8 +46,8 @@ h1{font:700 1.7rem/1.1 var(--serif);margin:0}
 .day small{display:block;color:var(--muted);font-size:.72rem}
 .day b{font-size:1.05rem}
 .day .n{display:block;font-size:.72rem;color:var(--muted);min-height:1em}
-.day[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
-.day[aria-pressed=true] small,.day[aria-pressed=true] .n{color:#e3f3f0}
+.day[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--on)}
+.day[aria-pressed=true] small,.day[aria-pressed=true] .n{color:var(--on);opacity:.85}
 .day.today:not([aria-pressed=true]){border-color:var(--brand);border-width:2px}
 .tools{display:flex;gap:8px;margin-bottom:10px}
 .tools input,.tools select{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
@@ -84,7 +88,7 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .badge{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.82rem;font-weight:600;background:var(--bg)}
 .badge.late{background:var(--noshow);border-color:var(--noshow);color:#fff}
 .badge.ok{border-color:var(--seated);color:var(--seated)}
-.badge.pend{border-color:var(--reserved);color:var(--reserved)}
+.badge.pend{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--ink)}
 .badge.hk{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 .badge.hk input{width:auto;margin:0}
 .hist{font-size:.85rem;color:var(--muted);margin:6px 0 0;padding-left:18px}
@@ -96,6 +100,31 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .noteadd input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px}
 .blockbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .chk{display:flex;gap:10px;align-items:center}.chk input{width:auto}
+button,input,select,textarea{touch-action:manipulation}
+.btn{min-height:44px}.btn.sm{min-height:36px}.btn:active{transform:scale(.98)}
+form input,form select,form textarea{min-height:44px}
+.row2 select{min-height:40px}
+.wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.days{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;margin-bottom:6px}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;min-height:52px;border-radius:999px;padding:0 22px;font-size:1rem;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+dialog{max-height:92dvh;overflow:auto}
+.actions{position:sticky;bottom:0;background:var(--card);padding:10px 0 2px}
+.pals{display:grid;gap:8px}
+.pal{display:flex;align-items:center;gap:12px;text-align:left;width:100%}
+.pal .sw{display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--line);flex:none}
+.pal .sw i{width:22px;height:28px;display:block}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{background:var(--bg);border-radius:10px;padding:10px}
+.stat b{display:block;font:700 1.5rem var(--serif)}
+.stat span{font-size:.85rem;color:var(--muted)}
+.bsec h3{font:700 1rem var(--sans);margin:14px 0 4px}
+.bsec ul{margin:0;padding-left:18px}
+:root[data-theme=teal]{color-scheme:light;--bg:#EEF3F1;--card:#fff;--ink:#14201E;--muted:#5d6b68;--line:#d5dcd8;--brand:#0F766E;--on:#fff;--accent:#E9B44C}
+:root[data-theme=midnight]{color-scheme:dark;--bg:#0E1424;--card:#171F36;--ink:#E8EAF6;--muted:#9aa3c4;--line:#2a3558;--brand:#8B93FF;--on:#0E1424;--accent:#FFB86B}
+:root[data-theme=olive]{color-scheme:light;--bg:#F3F0E8;--card:#fff;--ink:#2A2A22;--muted:#66665a;--line:#dcd8cb;--brand:#4F6B3A;--on:#fff;--accent:#C8742F}
+:root[data-theme=ocean]{color-scheme:light;--bg:#F1F5F9;--card:#fff;--ink:#0F172A;--muted:#5b677a;--line:#d6dee8;--brand:#2563EB;--on:#fff;--accent:#F97316}
+:root[data-theme=plum]{color-scheme:light;--bg:#F6F3F8;--card:#fff;--ink:#1F1630;--muted:#6a6078;--line:#ddd5e6;--brand:#6B3FA0;--on:#fff;--accent:#D4A017}
+:root[data-theme=graphite]{color-scheme:dark;--bg:#121416;--card:#1C2023;--ink:#E7ECEF;--muted:#9aa6ad;--line:#2b3237;--brand:#3DDC97;--on:#0B2A1D;--accent:#FFC857}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -107,7 +136,7 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
   #printArea .box{width:34px}
 }
 .boot{text-align:center;color:var(--muted);padding:30vh 24px 0;max-width:420px;margin:0 auto}
-.btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:14px 0}
 .picks .btn{padding:14px 8px}
 .pin{font:700 2rem var(--sans);letter-spacing:.6em;text-align:center;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;width:100%}
@@ -141,7 +170,7 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
   <header>
     <h1>Reservations</h1>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn primary" id="addBtn">New reservation</button>
+      <button class="btn primary" id="addBtn" hidden>New reservation</button>
       <button class="btn" id="mineBtn" aria-pressed="false">My tables</button>
       <button class="btn" id="moreBtn">More</button>
       <button class="btn" id="outBtn">Lock</button>
@@ -180,6 +209,7 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
   </div>
   <p class="sum" id="sum"></p>
   <ul class="list" id="list"></ul>
+  <button class="btn primary fab" id="fab">+ New reservation</button>
 </main>
 
 <!-- Add / edit -->
@@ -192,9 +222,9 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
     </div>
     <div class="g2">
       <label>Table number <input id="f_table" required inputmode="numeric" maxlength="6"></label>
-      <label>Number of people <input id="f_party" type="number" min="1" max="50" required></label>
+      <label>Number of people <input id="f_party" type="number" min="1" max="50" required inputmode="numeric"></label>
     </div>
-    <label>Customer name <input id="f_name" required maxlength="60" autocomplete="off"></label>
+    <label>Customer name <input id="f_name" required maxlength="60" autocomplete="off" autocapitalize="words"></label>
     <label>Phone number <input id="f_phone" type="tel" maxlength="25" autocomplete="off"></label>
     <label>Server <input id="f_server" list="servers" maxlength="40" autocomplete="off"></label>
     <datalist id="servers"></datalist>
@@ -210,16 +240,37 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
     <p class="msg" id="fMsg" role="alert"></p>
     <div class="actions">
       <button type="button" class="btn danger" id="delBtn" hidden>Delete</button>
+      <button type="button" class="btn" id="dupBtn" hidden>Duplicate</button>
       <span class="spacer"></span>
       <button type="button" class="btn" id="cancelBtn">Cancel</button>
       <button type="submit" class="btn primary">Save reservation</button>
     </div>
   </form>
 </dialog>
+<dialog id="briefDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 id="briefTitle" style="font:700 1.4rem var(--serif);margin:0">Pre-shift briefing</h2>
+    <div id="briefBody"></div>
+    <div class="actions"><button class="btn primary" id="briefClose">Got it</button></div>
+  </div>
+</dialog>
+<dialog id="appearDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0">Appearance</h2>
+    <p class="sum" style="margin:0">Colors</p>
+    <div class="pals" id="palList"></div>
+    <p class="sum" style="margin:0">Text size</p>
+    <div class="seg" id="sizeList" style="margin:0"></div>
+    <p class="sum" style="margin:0">Saved on this device only.</p>
+    <div class="actions"><button class="btn primary" id="appearClose">Done</button></div>
+  </div>
+</dialog>
 <div id="printArea"></div>
 <dialog id="moreDlg">
   <div class="menu" style="padding:18px;display:grid;gap:8px">
     <h2 style="font:700 1.3rem var(--serif);margin:0 0 4px">More</h2>
+    <button class="btn" id="briefBtn">Pre-shift briefing</button>
+    <button class="btn" id="appearBtn">Appearance (colors, text size)</button>
     <button class="btn" id="printBtn">Print this day</button>
     <button class="btn" id="alertBtn">Alerts (sound and vibration)</button>
     <button class="btn" id="trashBtn">Trash (restore deleted)</button>
@@ -299,9 +350,9 @@ import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, setDoc, getDoc, getDocs, arrayUnion, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-/* 1) Paste your Firebase web config here (Project settings > Your apps > Web) */
+/* Firebase web config for cedars-table-checklist */
 const firebaseConfig = {
-  apiKey: "AIzaSyD8v8gWetnwGu0k1_v0EwidiqvxpT7hc6k",
+  apiKey: "AIzaSyD8v8gWetnwGu0k1_v0EwidiqvxpT7hc6ki",
   authDomain: "cedars-table-checklist.firebaseapp.com",
   projectId: "cedars-table-checklist",
   appId: "1:889268390523:web:3dc563416e9bac78a4f0de"
@@ -326,10 +377,66 @@ const fmtTime = t => { const [h,m]=t.split(":").map(Number); return `${(h%12)||1
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const LATE_MIN = 15, LONG_MIN = 90;
+const NEXT = { reserved:["arrived","Arrived"], arrived:["seated","Seat"], seated:["completed","Complete"] };
 const store = { get:k=>{ try { return localStorage.getItem(k); } catch { return null; } }, set:(k,v)=>{ try { localStorage.setItem(k,v); } catch {} } };
 let sndOn = store.get("snd") !== "0", vibOn = store.get("vib") !== "0", actx;
 const seen = { late:new Set(), wl:new Set(), hk:new Set() }, loaded = { res:false, wl:false };
 let primed = false;
+const THEMES = [
+  { id:"auto", name:"Auto (matches your phone)", c:["#EEF3F1","#FFFFFF","#0F766E","#E9B44C"] },
+  { id:"teal", name:"Calm teal", c:["#EEF3F1","#FFFFFF","#0F766E","#E9B44C"] },
+  { id:"midnight", name:"Midnight lounge", c:["#0E1424","#171F36","#8B93FF","#FFB86B"] },
+  { id:"olive", name:"Olive and sand", c:["#F3F0E8","#FFFFFF","#4F6B3A","#C8742F"] },
+  { id:"ocean", name:"Clean ocean", c:["#F1F5F9","#FFFFFF","#2563EB","#F97316"] },
+  { id:"plum", name:"Plum and gold", c:["#F6F3F8","#FFFFFF","#6B3FA0","#D4A017"] },
+  { id:"graphite", name:"Graphite and mint", c:["#121416","#1C2023","#3DDC97","#FFC857"] }
+];
+const SIZES = [["normal","Normal"],["large","Large"],["xl","Extra large"]];
+let theme = store.get("theme") || "auto", tsize = store.get("tsize") || "normal";
+function applyLook(){
+  const d = document.documentElement;
+  if (theme==="auto") delete d.dataset.theme; else d.dataset.theme = theme;
+  if (tsize==="normal") delete d.dataset.size; else d.dataset.size = tsize;
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = getComputedStyle(d).getPropertyValue("--bg").trim() || "#0f5c55";
+}
+function renderLook(){
+  $("palList").innerHTML = THEMES.map(t=>`<button class="btn pal" data-th="${t.id}" aria-pressed="${theme===t.id}"><span class="sw">${t.c.map(x=>`<i style="background:${x}"></i>`).join("")}</span><span>${t.name}</span></button>`).join("");
+  $("sizeList").innerHTML = SIZES.map(z=>`<button class="btn" data-sz="${z[0]}" aria-pressed="${tsize===z[0]}">${z[1]}</button>`).join("");
+}
+applyLook();
+const briefKey = () => `brief:${iso(new Date())}:${me?.id}`;
+function briefHtml(){
+  const today = iso(new Date());
+  if (today < iso(weekStart) || today > iso(addDays(weekStart,6))) return `<p>Tap <b>This week</b> first, then open the briefing again.</p>`;
+  const live = all.filter(r=>r.date===today && !["cancelled","noshow"].includes(r.status)).sort((a,b)=>a.time.localeCompare(b.time));
+  const guests = live.reduce((n,r)=>n+Number(r.party||0),0);
+  const hk = live.filter(r=>r.hookah && !r.hookahDone), big = live.filter(r=>Number(r.party)>=6), noted = live.filter(r=>r.notes);
+  const waiting = wl.filter(w=>w.date===today && w.status==="waiting"), bl = blocks.filter(b=>b.date===today);
+  const mine = me?.role==="server" ? live.filter(r=>r.server===me.name) : [];
+  const li = r => `<li>${fmtTime(r.time)} · Table ${esc(r.table)} · ${esc(r.name)} (${esc(r.party)})</li>`;
+  const sec = (t, items) => items.length ? `<div class="bsec"><h3>${t}</h3><ul>${items.join("")}</ul></div>` : "";
+  return `<div class="stats"><div class="stat"><b>${live.length}</b><span>Reservations</span></div><div class="stat"><b>${guests}</b><span>Guests</span></div><div class="stat"><b>${hk.length}</b><span>Hookah to prep</span></div><div class="stat"><b>${waiting.length}</b><span>On waitlist</span></div></div>`
+    + sec(`Your tables (${mine.length})`, mine.map(li))
+    + sec("Big parties (6+)", big.map(li))
+    + sec("Hookah to prepare", hk.map(r=>`<li>${fmtTime(r.time)} · Table ${esc(r.table)}: ${esc(r.hookah)}</li>`))
+    + sec("Notes to know", noted.map(r=>`<li>${fmtTime(r.time)} · ${esc(r.name)}: ${esc(r.notes)}</li>`))
+    + sec("Blocked tables", bl.map(b=>`<li>Table ${esc(b.table)}${b.from?` ${fmtTime(b.from)}–${fmtTime(b.to||"23:59")}`:" all day"}${b.reason?": "+esc(b.reason):""}</li>`))
+    + sec("Open shift notes", notes.map(n=>`<li>${esc(n.text)} <small>(${esc(n.by)})</small></li>`))
+    + (live.length ? `<p class="sum" style="margin:14px 0 0">First booking ${fmtTime(live[0].time)}, last ${fmtTime(live[live.length-1].time)}.</p>` : `<p class="sum" style="margin:14px 0 0">No reservations today yet.</p>`);
+}
+function openBrief(){
+  const h = new Date().getHours();
+  $("briefTitle").textContent = `Good ${h<12?"morning":h<17?"afternoon":"evening"}, ${me?.name||""}`.replace(/, $/,"");
+  $("briefBody").innerHTML = briefHtml(); $("briefDlg").showModal();
+}
+function maybeBrief(){
+  if (briefed || !me || !loaded.res || !loaded.wl) return;
+  briefed = true;
+  const k = briefKey(); if (store.get(k)==="1") return;
+  store.set(k, "1");
+  setTimeout(() => { if (!document.querySelector("dialog[open]")) openBrief(); }, 800);
+}
 const beep = () => { try {
   actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.resume) actx.resume();
   const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = .2;
@@ -387,7 +494,7 @@ let weekStart = mondayOf(new Date());
 let selected = iso(new Date());
 let all = [];           // reservations in the visible week
 let unsub = null;
-let editingId = null, tab = "res", wl = [], wlFrom = null, blocks = [], notes = [], trash = [];
+let editingId = null, tab = "res", wl = [], wlFrom = null, blocks = [], notes = [], trash = [], briefed = false;
 
 /* ---------- Staff + PIN sign-in ---------- */
 const PIN_SUFFIX = "-rsv"; // Firebase needs 6+ characters, so the 4 digit PIN gets a fixed tail
@@ -403,7 +510,7 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
   onAuthStateChanged(auth, async user => {
     $("boot").hidden = true;
     if (!user) {
-      me = null; all = []; wl = []; blocks = []; notes = []; trash = []; if (unsub) { unsub(); unsub = null; }
+      me = null; all = []; wl = []; blocks = []; notes = []; trash = []; briefed = false; if (unsub) { unsub(); unsub = null; }
       clearTimeout(idleT); $("app").hidden = true; $("login").hidden = false; showPick(); return;
     }
     try {
@@ -526,7 +633,7 @@ function render(){
   const left = live.filter(r=>["reserved","arrived"].includes(r.status)).length;
   $("sum").textContent = day.length ? `${live.length} reservations, ${guests} guests, ${left} still to be seated${live.some(r=>r.hookah&&!r.hookahDone)?`, ${live.filter(r=>r.hookah&&!r.hookahDone).length} hookah prep pending`:""}` : "";
 
-  $("addBtn").textContent = tab==="wl" ? "Add to waitlist" : "New reservation";
+  $("addBtn").textContent = tab==="wl" ? "Add to waitlist" : "New reservation"; $("fab").textContent = "+ " + $("addBtn").textContent;
   document.querySelector(".tools").hidden = tab!=="res";
   const waiting = wl.filter(w=>w.date===selected && w.status==="waiting").sort((a,b)=>a.addedAt-b.addedAt);
   $("wlCount").textContent = waiting.length ? `(${waiting.length})` : "";
@@ -537,11 +644,12 @@ function render(){
   if (tab==="hk") $("sum").textContent = hkAll.length ? `${hkPend} to prepare, ${hkAll.length-hkPend} done` : "";
   const dayBlocks = blocks.filter(b=>b.date===selected);
   $("blockBar").hidden = !dayBlocks.length;
-  $("blockBar").innerHTML = dayBlocks.map(b=>`<span class="badge late">Table ${esc(b.table)} blocked${b.from?` ${fmtTime(b.from)}–${fmtTime(b.to||"23:59")}`:" all day"}${b.reason?" · "+esc(b.reason):""}${me?.role==="manager"?` <button class="btn sm" data-unblock="${b.id}" style="padding:1px 8px">Unblock</button>`:""}</span>`).join("");
+  $("blockBar").innerHTML = dayBlocks.map(b=>`<span class="badge late">Table ${esc(b.table)} blocked${b.from?` ${fmtTime(b.from)}–${fmtTime(b.to||"23:59")}`:" all day"}${b.reason?" · "+esc(b.reason):""}${me?.role==="manager"?` <button class="btn sm" data-unblock="${b.id}" style="padding:1px 8px;min-height:28px">Unblock</button>`:""}</span>`).join("");
   const late = all.filter(r=>lateBy(r)>=LATE_MIN);
   $("lateBar").hidden = !late.length;
   $("lateBar").textContent = `${late.length} reservation${late.length>1?"s are":" is"} ${LATE_MIN}+ min late: ${late.map(r=>r.name).join(", ")}`;
   checkAlerts(late);
+  maybeBrief();
   $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : tab==="hk" ? hkHtml(day) : rows.length ? rows.map(r=>{
     const clash = day.find(o=>o.id!==r.id && String(o.table)===String(r.table) && !["cancelled","noshow","completed"].includes(o.status) && !["cancelled","noshow","completed"].includes(r.status) && Math.abs(mins(o.time)-mins(r.time))<CONFLICT_MIN);
     return `<li class="res" data-s="${r.status}" data-id="${r.id}">
@@ -552,10 +660,11 @@ function render(){
       ${badges(r)}
       ${clash?`<span class="warn">Table ${esc(r.table)} is also booked at ${fmtTime(clash.time)}</span>`:""}
       <div class="row2">
+        ${NEXT[r.status]?`<button class="btn sm primary" data-act="next">${NEXT[r.status][1]}</button>`:""}
         <select data-act="status" aria-label="Status for ${esc(r.name)}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===r.status?"selected":""}>${v}</option>`).join("")}</select>
         ${r.phone?`<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`:""}
         <span class="spacer"></span>
-        <button class="btn sm" data-act="dup">Duplicate</button> <button class="btn sm" data-act="edit">Edit</button>
+        <button class="btn sm" data-act="edit">Edit</button>
       </div></li>`;
   }).join("") : `<li class="empty">${day.length?"No reservations match your search.":"No reservations for this day. Tap New reservation to add one."}</li>`;
 
@@ -594,6 +703,7 @@ $("list").addEventListener("click", async e => {
     return;
   }
   const r = all.find(x=>x.id===li.dataset.id); if (!r) return;
+  if (act==="next") return nextStatus(r);
   if (act==="edit") openForm(r);
   if (act==="dup") openForm({ ...r, id:null, status:"reserved", hookahDone:false }, { dup:true });
 });
@@ -607,7 +717,7 @@ $("f_status").innerHTML = Object.entries(STATUS).map(([k,v])=>`<option value="${
 function openForm(r, o = {}){
   editingId = r?.id || null; wlFrom = o.wl || null;
   $("dlgTitle").textContent = editingId ? "Edit reservation" : o.dup ? "Duplicate reservation" : o.wl ? "Seat from waitlist" : "New reservation";
-  $("delBtn").hidden = !editingId; $("fMsg").textContent = "";
+  $("delBtn").hidden = $("dupBtn").hidden = !editingId; $("fMsg").textContent = "";
   $("repWrap").hidden = !!editingId; $("f_repeat").value = "1";
   $("f_hookah").value = r?.hookah || "";
   $("histBox").hidden = !(editingId && r.history?.length);
@@ -707,6 +817,26 @@ $("expBtn").onclick = async () => {
 $("moreBtn").onclick = () => $("moreDlg").showModal();
 $("moreClose").onclick = () => $("moreDlg").close();
 $("moreDlg").addEventListener("click", e => { if (e.target.closest("button") && e.target.id!=="moreClose") $("moreDlg").close(); });
+
+/* Appearance, briefing, quick actions */
+$("appearBtn").onclick = () => { renderLook(); $("appearDlg").showModal(); };
+$("appearClose").onclick = () => $("appearDlg").close();
+$("palList").onclick = e => { const b = e.target.closest("[data-th]"); if (!b) return; theme = b.dataset.th; store.set("theme", theme); applyLook(); renderLook(); };
+$("sizeList").onclick = e => { const b = e.target.closest("[data-sz]"); if (!b) return; tsize = b.dataset.sz; store.set("tsize", tsize); applyLook(); renderLook(); };
+$("briefBtn").onclick = openBrief;
+$("briefClose").onclick = () => $("briefDlg").close();
+$("fab").onclick = () => $("addBtn").onclick();
+$("dupBtn").onclick = () => {
+  const r = all.find(x=>x.id===editingId); if (!r) return;
+  $("dlg").close(); openForm({ ...r, id:null, status:"reserved", hookahDone:false }, { dup:true });
+};
+async function nextStatus(r){
+  const v = NEXT[r.status]?.[0]; if (!v) return;
+  const patch = { status:v, updatedAt:serverTimestamp(), history:arrayUnion(hist(`Status: ${STATUS[r.status]} → ${STATUS[v]}`)) };
+  if (v==="seated") patch.seatedAt = Date.now();
+  if (v==="completed") patch.doneAt = Date.now();
+  try { await updateDoc(doc(db,"reservations",r.id), patch); } catch { toast("Couldn't update. Try again."); }
+}
 
 /* Hookah tab */
 $("tabHk").onclick = () => { tab="hk"; render(); };
