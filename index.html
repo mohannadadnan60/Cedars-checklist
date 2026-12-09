@@ -160,6 +160,14 @@ dialog{max-height:92dvh;overflow:auto}
 .mt[data-s=long],.mt[data-s=late]{border:2px solid var(--noshow);background:color-mix(in srgb,var(--noshow) 20%,var(--card))}
 .mt[data-s=blocked]{border:2px solid var(--cancelled);background:repeating-linear-gradient(45deg,transparent 0 .5em,color-mix(in srgb,var(--cancelled) 30%,transparent) .5em 1em),var(--card)}
 .mapedit .mt{cursor:grab;touch-action:none;outline:2px dotted var(--brand);outline-offset:2px}
+.mt.dim{opacity:.3}
+.mt.tgt{outline:3px solid var(--brand);outline-offset:2px}
+.movebar{background:var(--brand);color:var(--on);border-radius:10px;padding:9px 12px;font-weight:600;margin:0 0 8px;display:flex;gap:8px;justify-content:space-between;align-items:center}
+.movebar .btn{color:var(--ink)}
+.stepper{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.stepper b{font:700 1.7rem var(--serif);min-width:2ch;text-align:center}
+.party{background:var(--bg);border-radius:10px;padding:10px 12px}
+.party input,.party select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px;min-height:44px}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -307,7 +315,6 @@ dialog{max-height:92dvh;overflow:auto}
     <h2 id="tableTitle" style="font:700 1.4rem var(--serif);margin:0"></h2>
     <div id="tableBody"></div>
     <div class="menu" style="display:grid;gap:8px">
-      <button class="btn primary" id="tWalk">Seat a walk-in here</button>
       <button class="btn" id="tNew">New reservation here</button>
       <button class="btn" id="tBlock" hidden>Block this table</button>
     </div>
@@ -700,7 +707,7 @@ function subscribe(){
 /* ---------- Render ---------- */
 function render(){
   if (mapDrag) return;
-  if (tab!=="map") mapEdit = false;
+  if (tab!=="map") { mapEdit = false; moveId = null; }
   const end = addDays(weekStart,6);
   const o = { month:"short", day:"numeric" };
   $("weekLabel").textContent = `${weekStart.toLocaleDateString(undefined,o)} – ${end.toLocaleDateString(undefined,{...o,year:"numeric"})}`;
@@ -739,7 +746,7 @@ function render(){
   $("lateBar").textContent = `${late.length} reservation${late.length>1?"s are":" is"} ${LATE_MIN}+ min late: ${late.map(r=>r.name).join(", ")}`;
   checkAlerts(late);
   maybeBrief();
-  if ($("tableDlg").open) renderTable();
+  if ($("tableDlg").open && !$("tableBody").contains(document.activeElement)) renderTable();
   $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : tab==="hk" ? hkHtml(day) : tab==="map" ? mapHtml(day) : rows.length ? rows.map(r=>{
     const clash = day.find(o=>o.id!==r.id && String(o.table)===String(r.table) && !["cancelled","noshow","completed"].includes(o.status) && !["cancelled","noshow","completed"].includes(r.status) && Math.abs(mins(o.time)-mins(r.time))<CONFLICT_MIN);
     return `<li class="res" data-s="${r.status}" data-id="${r.id}">
@@ -924,8 +931,8 @@ $("dupBtn").onclick = () => {
   const r = all.find(x=>x.id===editingId); if (!r) return;
   $("dlg").close(); openForm({ ...r, id:null, status:"reserved", hookahDone:false }, { dup:true });
 };
-async function nextStatus(r){
-  const v = NEXT[r.status]?.[0]; if (!v) return;
+async function nextStatus(r, force){
+  const v = force || NEXT[r.status]?.[0]; if (!v) return;
   const patch = { status:v, updatedAt:serverTimestamp(), history:arrayUnion(hist(`Status: ${STATUS[r.status]} → ${STATUS[v]}`)) };
   if (v==="seated") patch.seatedAt = Date.now();
   if (v==="completed") patch.doneAt = Date.now();
@@ -935,7 +942,7 @@ async function nextStatus(r){
 /* ---------- Table map ---------- */
 let tableSel = "";
 const numSort = (a,b) => String(a).localeCompare(String(b), undefined, { numeric:true });
-let mapDrag = null, mapEdit = false, mapScale = Number(store.get("mscale")) || 0.8, mapZone = "";
+let mapDrag = null, mapEdit = false, mapScale = Number(store.get("mscale")) || 0.8, mapZone = "", moveId = null;
 const SHAPES = { sq:[76,76], wide:[150,76], diamond:[62,62] };
 const r1 = n => Math.round(n*10)/10;
 function tableState(t, day){
@@ -944,11 +951,11 @@ function tableState(t, day){
   if (selected !== iso(n)) return mine.length ? { s:"booked", top:`${mine.length} booking${mine.length>1?"s":""}`, sub:`First ${fmtTime(mine[0].time)}` } : { s:"free", top:"", sub:"" };
   const blk = blockAt(selected, num, nowT); if (blk) return { s:"blocked", top:"Blocked", sub:blk.reason || "" };
   const seated = mine.find(r=>r.status==="seated");
-  if (seated) { const ms = seated.seatedAt ? Date.now()-seated.seatedAt : 0; return { s: ms>LONG_MIN*60000 ? "long" : "seated", top: seated.seatedAt ? dur(ms) : "Seated", sub:seated.name }; }
-  const late = mine.find(r=>lateBy(r)>=LATE_MIN); if (late) return { s:"late", top:`Late ${dur(lateBy(late)*60000)}`, sub:late.name };
-  const arr = mine.find(r=>r.status==="arrived"); if (arr) return { s:"arrived", top:"Here", sub:arr.name };
+  if (seated) { const ms = seated.seatedAt ? Date.now()-seated.seatedAt : 0; return { s: ms>LONG_MIN*60000 ? "long" : "seated", top: seated.seatedAt ? dur(ms) : "Seated", sub:`${seated.party} guests`, res:seated }; }
+  const late = mine.find(r=>lateBy(r)>=LATE_MIN); if (late) return { s:"late", top:`Late ${dur(lateBy(late)*60000)}`, sub:late.name, res:late };
+  const arr = mine.find(r=>r.status==="arrived"); if (arr) return { s:"arrived", top:"Here", sub:arr.name, res:arr };
   const next = mine.find(r=>r.status==="reserved");
-  if (next && mins(next.time)-nowM <= 60) return { s:"soon", top:fmtTime(next.time), sub:next.name };
+  if (next && mins(next.time)-nowM <= 60) return { s:"soon", top:fmtTime(next.time), sub:next.name, res:next };
   if (next) return { s:"free", top:"", sub:`Next ${fmtTime(next.time)}` };
   return { s:"free", top:"", sub:"" };
 }
@@ -963,6 +970,7 @@ function mapHtml(day){
   const known = new Set(tables.map(t=>String(t.number)));
   const extra = [...new Set(day.filter(r=>r.table && !["cancelled","noshow"].includes(r.status)).map(r=>String(r.table)))].filter(x=>!known.has(x)).sort(numSort).map(x=>({ number:x, seats:0, zone:"Not on the map" }));
   const list = [...tables, ...extra], mgr = me?.role==="manager";
+  const mvr = moveId ? all.find(r=>r.id===moveId) : null; if (moveId && !mvr) moveId = null;
   if (!list.length) return `<li class="empty">No tables set up yet.${mgr ? `<br><button class="btn primary" data-act="settables" style="margin-top:10px">Set up tables</button>` : " Ask a manager to add them in More."}</li>`;
   const st = new Map(list.map(t => [String(t.number), tableState(t, day)])), c = k => [...st.values()].filter(v=>v.s===k).length;
   const zones = [...new Set(list.map(t=>t.zone || "Main"))].sort((a,b)=>(a==="Not on the map")-(b==="Not on the map"));
@@ -973,17 +981,20 @@ function mapHtml(day){
   const tiles = zt.map(t => {
     const s = st.get(String(t.number)), sh = SHAPES[t.shape] ? t.shape : "sq", [w,h] = SHAPES[sh], p = lay.get(String(t.number));
     const x = Math.max(0, Math.min(p.x, 100-w/10)), y = Math.max(0, Math.min(p.y, 100-h/6.2)), bottom = s.sub || (t.seats ? `${t.seats} seats` : "");
-    return `<button class="mt" data-tile="${esc(t.number)}" data-s="${s.s}" data-sh="${sh}" style="left:${x}%;top:${y}%;width:${w/10}%;height:${h/6.2}%" aria-label="Table ${esc(t.number)}"><span class="in"><span class="a">${esc(s.top)}</span><b>${esc(t.number)}</b><span class="c">${esc(bottom)}</span></span></button>`;
+    const dim = (moveId && s.s!=="free") || (!moveId && mine && s.res && s.res.server && s.res.server!==me?.name), tgt = moveId && s.s==="free";
+    return `<button class="mt${dim?" dim":""}${tgt?" tgt":""}" data-tile="${esc(t.number)}" data-s="${s.s}" data-sh="${sh}" style="left:${x}%;top:${y}%;width:${w/10}%;height:${h/6.2}%" aria-label="Table ${esc(t.number)}"><span class="in"><span class="a">${esc(s.top)}</span><b>${esc(t.number)}</b><span class="c">${esc(bottom)}</span></span></button>`;
   }).join("");
   const lg = [["free","Free"],["soon","Soon"],["arrived","Arrived"],["seated","Seated"],["late","Late"],["blocked","Blocked"]];
   return `<li class="mapwrap${mapEdit?" mapedit":""}"><div class="mapbar"><div class="zonechips">${zones.map(z=>`<button class="btn sm" data-zone="${esc(z)}" aria-pressed="${z===mapZone}">${esc(z)}</button>`).join("")}</div>
     <div class="mapctl"><button class="btn sm" data-mz="-" aria-label="Zoom map out">−</button><button class="btn sm" data-mz="+" aria-label="Zoom map in">+</button>${mgr ? `<button class="btn sm" data-medit aria-pressed="${mapEdit}">${mapEdit ? "Done" : "Edit layout"}</button>` : ""}</div></div>
+    ${mvr ? `<div class="movebar"><span>Moving ${esc(mvr.name)} from table ${esc(mvr.table)}: tap the new table</span><button class="btn sm" data-mvcancel>Cancel</button></div>` : ""}
     ${mapEdit ? `<p class="sum" style="margin:0 0 8px">Drag tables to move them. Tap a table to change its seats, zone or shape. <button class="btn sm" data-mauto>Auto-arrange</button></p>` : ""}
     <div class="legend">${lg.map(l=>`<span><i class="${l[0]}"></i>${l[1]}</span>`).join("")}</div>
     <div class="mapscroll"><div class="canvas" style="width:${1000*sc}px;height:${620*sc}px;font-size:${14*sc}px">${tiles}</div></div></li>`;
 }
 $("list").addEventListener("click", e => {
-  const tile = e.target.closest("[data-tile]"); if (tile) { if (!mapEdit) openTable(tile.dataset.tile); return; }
+  const tile = e.target.closest("[data-tile]"); if (tile) { if (moveId) doMove(tile.dataset.tile); else if (!mapEdit) openTable(tile.dataset.tile); return; }
+  if (e.target.closest("[data-mvcancel]")) { moveId = null; return render(); }
   const zc = e.target.closest("[data-zone]"); if (zc) { mapZone = zc.dataset.zone; return render(); }
   const mz = e.target.closest("[data-mz]"); if (mz) { mapScale = Math.max(.5, Math.min(1.6, mapScale + (mz.dataset.mz==="+" ? .1 : -.1))); store.set("mscale", String(mapScale)); return render(); }
   if (e.target.closest("[data-medit]")) { mapEdit = !mapEdit; return render(); }
@@ -1025,26 +1036,67 @@ function openTablesMgrFor(t){
   $("tablesDlg").showModal();
 }
 $("tabMap").onclick = () => { tab="map"; render(); };
+let qsParty = 2, qsName = "", qsServer = "";
+const dayOf = date => all.filter(r=>r.date===date);
 function openTable(num){
-  tableSel = String(num);
-  $("tWalk").hidden = selected !== iso(new Date()); $("tBlock").hidden = me?.role !== "manager";
+  tableSel = String(num); qsParty = 2; qsName = ""; qsServer = me?.role==="server" ? me.name : "";
+  $("tBlock").hidden = me?.role !== "manager";
   renderTable(); $("tableDlg").showModal();
 }
+const partyCard = r => `<div class="party"><b>${esc(r.name)}</b> · party of ${esc(r.party)}<br><small>${STATUS[r.status]} · ${fmtTime(r.time)}${r.server?" · "+esc(r.server):""}${r.status==="seated"&&r.seatedAt?" · seated "+dur(Date.now()-r.seatedAt)+" ago":""}${r.notes?" · "+esc(r.notes):""}${r.hookah?" · Hookah: "+esc(r.hookah):""}</small></div>
+  <div style="display:grid;gap:8px;margin-top:8px">${r.status==="reserved" ? `<button class="btn primary" data-tnext="${r.id}">Arrived</button><button class="btn" data-tforce="${r.id}">Seat now</button>` : NEXT[r.status] ? `<button class="btn primary" data-tnext="${r.id}">${NEXT[r.status][1]}</button>` : ""}${["arrived","seated"].includes(r.status) ? `<button class="btn" data-tmove="${r.id}">Move to another table</button>` : ""}<button class="btn" data-tedit="${r.id}">Edit</button></div>`;
+const quickSeat = t => `<div class="party" style="display:grid;gap:10px"><b>Seat a party now</b>
+  <div class="stepper"><button class="btn" data-qs="-" aria-label="Fewer guests">−</button><b id="qsParty">${qsParty}</b><button class="btn" data-qs="+" aria-label="More guests">+</button><span class="sum" style="margin:0">guests${t.seats ? ` (table seats ${t.seats})` : ""}</span></div>
+  <input id="qsName" maxlength="40" placeholder="Name (optional)" value="${esc(qsName)}" autocomplete="off" autocapitalize="words">
+  <select id="qsServer" aria-label="Server"><option value="">No server</option>${[...new Set(staffList.map(x=>x.name))].map(nm=>`<option ${nm===qsServer?"selected":""}>${esc(nm)}</option>`).join("")}</select>
+  <button class="btn primary" data-qseat>Seat now</button></div>`;
 function renderTable(){
-  const t = tables.find(x=>String(x.number)===tableSel);
-  const day = all.filter(r=>r.date===selected && String(r.table)===tableSel && !["cancelled","noshow"].includes(r.status)).sort((a,b)=>a.time.localeCompare(b.time));
-  $("tableTitle").textContent = `Table ${tableSel}${t?.seats ? " · "+t.seats+" seats" : ""}${t?.zone ? " · "+t.zone : ""}`;
-  $("tableBody").innerHTML = day.length
-    ? `<ul class="slist">${day.map(r=>`<li><span>${fmtTime(r.time)} · ${esc(r.name)} (${esc(r.party)})<br><small>${STATUS[r.status]}${r.server ? " · "+esc(r.server) : ""}</small></span><span style="display:flex;gap:6px">${NEXT[r.status] ? `<button class="btn sm primary" data-tnext="${r.id}">${NEXT[r.status][1]}</button>` : ""}<button class="btn sm" data-tedit="${r.id}">Edit</button></span></li>`).join("")}</ul>`
-    : `<p class="sum" style="margin:0">No bookings at this table on this day.</p>`;
+  const t = tables.find(x=>String(x.number)===tableSel) || { number:tableSel, seats:0 };
+  const day = dayOf(selected), st = tableState(t, day), today = selected===iso(new Date()), n = new Date();
+  const rows = day.filter(r=>String(r.table)===tableSel && !["cancelled","noshow"].includes(r.status)).sort((a,b)=>a.time.localeCompare(b.time));
+  $("tableTitle").textContent = `Table ${tableSel}${t.seats ? " · "+t.seats+" seats" : ""}${t.zone ? " · "+t.zone : ""}`;
+  let html = "";
+  if (st.s==="blocked") { const b = blockAt(selected, tableSel, `${pad(n.getHours())}:${pad(n.getMinutes())}`); html += `<p class="sum" style="margin:0 0 8px">Blocked${b?.reason ? ": "+esc(b.reason) : ""}.</p>`; }
+  if (st.res) html += partyCard(st.res); else if (today && st.s==="free") html += quickSeat(t);
+  const others = rows.filter(r=>!st.res || r.id!==st.res.id);
+  if (others.length) html += `<p class="sum" style="margin:12px 0 4px">${st.res ? "Other bookings" : "Bookings"}</p><ul class="slist">${others.map(r=>`<li><span>${fmtTime(r.time)} · ${esc(r.name)} (${esc(r.party)})<br><small>${STATUS[r.status]}${r.server ? " · "+esc(r.server) : ""}</small></span><span style="display:flex;gap:6px">${NEXT[r.status] ? `<button class="btn sm primary" data-tnext="${r.id}">${NEXT[r.status][1]}</button>` : ""}<button class="btn sm" data-tedit="${r.id}">Edit</button></span></li>`).join("")}</ul>`;
+  else if (!st.res && !(today && st.s==="free")) html += `<p class="sum" style="margin:0">No bookings at this table on this day.</p>`;
+  $("tableBody").innerHTML = html;
+}
+async function quickSeatNow(){
+  const t = tables.find(x=>String(x.number)===tableSel), n = new Date();
+  if (t?.seats && qsParty > Number(t.seats) && !confirm(`Table ${tableSel} seats ${t.seats}. Seat ${qsParty} anyway?`)) return;
+  try {
+    await addDoc(col, { date:iso(n), time:`${pad(n.getHours())}:${pad(n.getMinutes())}`, table:tableSel, party:qsParty, name:qsName.trim() || "Walk-in", phone:"", server:qsServer, status:"seated", notes:"", hookah:"", hookahDone:false, seatedAt:Date.now(), createdAt:serverTimestamp(), createdBy:me.name, history:[hist("Seated as walk-in")] });
+    $("tableDlg").close(); toast(`Table ${tableSel} seated`);
+  } catch { toast("Couldn't seat the party. Try again."); }
 }
 $("tableBody").onclick = e => {
-  const n = e.target.dataset.tnext, ed = e.target.dataset.tedit;
-  if (n) { const r = all.find(x=>x.id===n); if (r) nextStatus(r); }
-  if (ed) { const r = all.find(x=>x.id===ed); if (r) { $("tableDlg").close(); openForm(r); } }
+  const d = e.target.dataset;
+  if (d.qs) { qsParty = Math.max(1, Math.min(30, qsParty + (d.qs==="+" ? 1 : -1))); $("qsParty").textContent = qsParty; return; }
+  if ("qseat" in d) return quickSeatNow();
+  const id = d.tnext || d.tforce || d.tedit || d.tmove; if (!id) return;
+  const r = all.find(x=>x.id===id); if (!r) return;
+  if (d.tnext) nextStatus(r);
+  if (d.tforce) nextStatus(r, "seated");
+  if (d.tedit) { $("tableDlg").close(); openForm(r); }
+  if (d.tmove) { moveId = r.id; $("tableDlg").close(); tab = "map"; render(); toast("Tap the table to move them to"); }
 };
+$("tableBody").addEventListener("input", e => { if (e.target.id==="qsName") qsName = e.target.value; });
+$("tableBody").addEventListener("change", e => { if (e.target.id==="qsServer") qsServer = e.target.value; });
+async function doMove(num){
+  const r = all.find(x=>x.id===moveId);
+  if (!r || r.date!==selected || String(num)===String(r.table)) { moveId = null; return render(); }
+  const t = tables.find(x=>String(x.number)===String(num)) || { number:num };
+  if (tableState(t, dayOf(selected)).s !== "free") return toast(`Table ${num} isn't free.`);
+  const from = r.table; moveId = null;
+  try {
+    await updateDoc(doc(db,"reservations",r.id), { table:String(num), updatedAt:serverTimestamp(), history:arrayUnion(hist(`Moved from table ${from} to ${num}`)) });
+    toast(`Moved to table ${num}`, { label:"Undo", fn:() => updateDoc(doc(db,"reservations",r.id), { table:from, updatedAt:serverTimestamp(), history:arrayUnion(hist(`Moved back to table ${from}`)) }) });
+  } catch { toast("Couldn't move the party. Try again."); }
+  render();
+}
 $("tClose").onclick = () => $("tableDlg").close();
-$("tWalk").onclick = () => { const n = new Date(); $("tableDlg").close(); openForm({ date:iso(n), time:`${pad(n.getHours())}:${pad(n.getMinutes())}`, table:tableSel, status:"seated", name:"Walk-in" }); };
 $("tNew").onclick = () => { $("tableDlg").close(); openForm({ date:selected, table:tableSel }); };
 $("tBlock").onclick = () => { $("tableDlg").close(); $("bMsg").textContent = ""; $("b_date").value = selected; $("b_table").value = tableSel; $("blockDlg").showModal(); };
 
