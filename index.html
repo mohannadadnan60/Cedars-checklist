@@ -1060,7 +1060,6 @@ function contentBox(zt, lay, dec){
   const pad = 28, bx = Math.max(0, x0-pad), by = Math.max(0, y0-pad);
   return { x:bx, y:by, w:Math.min(1000, x1+pad)-bx, h:y1+pad-by };
 }
-const readingOrder = (zt, lay) => zt.slice().sort((a,b) => { const pa = lay.get(String(a.number)), pb = lay.get(String(b.number)); return (Math.round(pa.y/90)-Math.round(pb.y/90)) || (pa.x-pb.x); });
 
 function mapHtml(day){
   const known = new Set(tables.map(t=>String(t.number)));
@@ -1107,7 +1106,7 @@ function mapHtml(day){
     body = `<div class="mapbox"><div class="mapview"${mapFull ? "" : ` style="height:${Math.min(H*curSc, Math.max(300, Math.round(window.innerHeight*0.62)))}px"`}><div class="canvas${curSc<.6?" tiny":""}" data-h="${H}" style="width:${1000*curSc}px;height:${H*curSc}px;font-size:${Math.max(14*curSc,10)}px;transform:translate(${panX}px,${panY}px)">${svg}${decoHtml}${tiles}</div></div>
       <div class="mzoom"><button class="btn" data-mz="+" aria-label="Zoom in">+</button><button class="btn" data-mz="-" aria-label="Zoom out">−</button><button class="btn" data-mz="fit" aria-label="Fit all tables">Fit</button></div></div>`;
   } else {
-    body = `<div class="gridmap">${readingOrder(zt, lay).map(t=>tile(t, " g", "")).join("")}</div>${mgr && !positioned ? `<p class="sum" style="margin:10px 0 0">Tap <b>Edit layout</b> to arrange tables like your floor plan.</p>` : ""}`;
+    body = `<div class="gridmap">${zt.slice().sort((a,b)=>numSort(a.number,b.number)).map(t=>tile(t, " g", "")).join("")}</div>${mgr && !positioned ? `<p class="sum" style="margin:10px 0 0">Tap <b>Edit layout</b> to arrange tables like your floor plan.</p>` : ""}`;
   }
   const lg = [["free","Free"],["soon","Soon"],["arrived","Arrived"],["seated","Seated"],["late","Late"],["blocked","Blocked"]];
   const tools = mapEdit ? `<div class="edtools"><button class="btn sm" data-eauto>Auto-arrange</button><button class="btn sm" data-esnap aria-pressed="${snapOn}">Snap to grid</button><button class="btn sm" data-eundo ${undoStack.length?"":"disabled"}>Undo</button><button class="btn sm" data-elabel>+ Label</button><button class="btn sm" data-ewall>+ Wall</button><button class="btn sm" data-ecopy>Copy layout</button><button class="btn sm" data-elock>Lock layout</button></div><p class="sum" style="margin:0 0 8px">Drag to move. Tap a table, label or wall to edit it. Drag empty space to pan.</p>` : "";
