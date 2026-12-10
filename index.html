@@ -146,7 +146,9 @@ dialog{max-height:92dvh;overflow:auto}
 .zonechips{display:flex;gap:6px;overflow-x:auto;max-width:100%}
 .zonechips .btn{border-radius:999px;white-space:nowrap}
 .mapctl{display:flex;gap:6px}
-.mapscroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);max-height:72dvh}
+.list>li{min-width:0}
+.mapwrap{min-width:0;max-width:100%}
+.mapscroll{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);max-height:72dvh}
 .canvas{position:relative;background-image:radial-gradient(color-mix(in srgb,var(--ink) 14%,transparent) 1px,transparent 1px);background-size:2.5% 4%}
 .mt{position:absolute;display:grid;place-items:center;padding:0;min-width:0;min-height:0;overflow:hidden;line-height:1.1;border:2px dashed color-mix(in srgb,var(--ink) 40%,transparent);background:transparent;border-radius:.5em;user-select:none;-webkit-user-select:none}
 .mt .in{display:grid;place-items:center;gap:1px;max-width:96%}
@@ -168,6 +170,12 @@ dialog{max-height:92dvh;overflow:auto}
 .stepper b{font:700 1.7rem var(--serif);min-width:2ch;text-align:center}
 .party{background:var(--bg);border-radius:10px;padding:10px 12px}
 .party input,.party select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px;min-height:44px}
+.gridmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;font-size:15px}
+.mt.g{position:relative;width:auto;height:auto;min-height:84px;aspect-ratio:1}
+.mt.g[data-sh=wide]{grid-column:span 2;aspect-ratio:auto}
+.mt.g[data-sh=diamond]{transform:none}
+.mt.g[data-sh=diamond] .in{transform:none}
+.gridmap .mt .a,.gridmap .mt .c{font-size:.72em}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -239,10 +247,10 @@ dialog{max-height:92dvh;overflow:auto}
   <div class="days" id="days" role="group" aria-label="Days of the week"></div>
 
   <div class="seg">
-    <button class="btn" id="tabRes" aria-pressed="true">Reservations</button>
+    <button class="btn" id="tabMap" aria-pressed="true">Map</button>
+    <button class="btn" id="tabRes" aria-pressed="false">Reservations</button>
     <button class="btn" id="tabWl" aria-pressed="false">Waitlist <span id="wlCount"></span></button>
     <button class="btn" id="tabHk" aria-pressed="false">Hookah <span id="hkCount"></span></button>
-    <button class="btn" id="tabMap" aria-pressed="false">Map</button>
   </div>
   <p class="alert" id="lateBar" hidden role="status"></p>
   <div class="blockbar" id="blockBar" hidden></div>
@@ -574,7 +582,7 @@ let weekStart = mondayOf(new Date());
 let selected = iso(new Date());
 let all = [];           // reservations in the visible week
 let unsub = null;
-let editingId = null, tab = "res", wl = [], wlFrom = null, blocks = [], notes = [], trash = [], tables = [], briefed = false;
+let editingId = null, tab = "map", tabTouched = false, tablesSeen = false, wl = [], wlFrom = null, blocks = [], notes = [], trash = [], tables = [], briefed = false;
 
 /* ---------- Staff + PIN sign-in ---------- */
 const PIN_SUFFIX = "-rsv"; // Firebase needs 6+ characters, so the 4 digit PIN gets a fixed tail
@@ -603,6 +611,7 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
     $("who").textContent = `Signed in as ${me.name}`;
     $("staffBtn").hidden = $("expBtn").hidden = $("blockBtn").hidden = $("tablesBtn").hidden = me.role !== "manager";
     $("login").hidden = true; $("app").hidden = false; $("loginMsg").textContent = "";
+    tab = "map"; tabTouched = false; tablesSeen = false;
     subscribe(); render(); bump();
   });
 }
@@ -696,6 +705,7 @@ function subscribe(){
   const u4 = onSnapshot(query(notesCol, where("done","==",false)), snap => { notes = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=>b.at-a.at); renderNotes(); }, () => {});
   const u5 = onSnapshot(query(col, where("deleted","==",true)), snap => { trash = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0)); if ($("trashDlg").open) renderTrash(); }, () => {});
   const u6 = onSnapshot(tablesCol, snap => {
+    if (!tablesSeen) { tablesSeen = true; if (!snap.docs.length && !tabTouched && me?.role !== "manager" && tab === "map") tab = "res"; }
     tables = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=>String(a.number).localeCompare(String(b.number),undefined,{numeric:true}));
     $("tableOpts").innerHTML = tables.map(t=>`<option value="${esc(t.number)}" label="${esc(t.seats)} seats${t.zone?" · "+esc(t.zone):""}">`).join("");
     if ($("tablesDlg").open) renderTablesMgr();
@@ -729,7 +739,9 @@ function render(){
   const left = live.filter(r=>["reserved","arrived"].includes(r.status)).length;
   $("sum").textContent = day.length ? `${live.length} reservations, ${guests} guests, ${left} still to be seated${live.some(r=>r.hookah&&!r.hookahDone)?`, ${live.filter(r=>r.hookah&&!r.hookahDone).length} hookah prep pending`:""}` : "";
 
-  $("addBtn").textContent = tab==="wl" ? "Add to waitlist" : "New reservation"; $("fab").textContent = "+ " + $("addBtn").textContent;
+  $("addBtn").textContent = tab==="wl" ? "Add to waitlist" : "New reservation"; $("fab").textContent = tab==="map" ? "+" : "+ " + $("addBtn").textContent;
+  $("fab").setAttribute("aria-label", $("addBtn").textContent);
+  $("fab").style.width = tab==="map" ? "56px" : ""; $("fab").style.padding = tab==="map" ? "0" : ""; $("fab").style.fontSize = tab==="map" ? "1.6rem" : "";
   document.querySelector(".tools").hidden = tab!=="res";
   const waiting = wl.filter(w=>w.date===selected && w.status==="waiting").sort((a,b)=>a.addedAt-b.addedAt);
   $("wlCount").textContent = waiting.length ? `(${waiting.length})` : "";
@@ -942,7 +954,7 @@ async function nextStatus(r, force){
 /* ---------- Table map ---------- */
 let tableSel = "";
 const numSort = (a,b) => String(a).localeCompare(String(b), undefined, { numeric:true });
-let mapDrag = null, mapEdit = false, mapScale = Number(store.get("mscale")) || 0.8, mapZone = "", moveId = null;
+let mapDrag = null, mapEdit = false, mapScale = store.get("mscale") ? Number(store.get("mscale")) : null, mapZone = "", zoneChosen = false, moveId = null;
 const SHAPES = { sq:[76,76], wide:[150,76], diamond:[62,62] };
 const r1 = n => Math.round(n*10)/10;
 function tableState(t, day){
@@ -959,11 +971,14 @@ function tableState(t, day){
   if (next) return { s:"free", top:"", sub:`Next ${fmtTime(next.time)}` };
   return { s:"free", top:"", sub:"" };
 }
-/* Tables without a saved position are laid out in a tidy grid until a manager moves them */
-function layoutOf(list){
-  const out = new Map(), loose = list.filter(t=>typeof t.x !== "number"), cols = 7, rows = Math.max(1, Math.ceil(loose.length/cols)), gap = Math.min(95, 520/rows);
-  loose.forEach((t,i) => out.set(String(t.number), { x:2 + (i%cols)*13.6, y:4 + Math.floor(i/cols)*gap/6.2 }));
-  list.filter(t=>typeof t.x === "number").forEach(t => out.set(String(t.number), { x:t.x, y:t.y }));
+let curSc = 1, curFit = .4;
+const COLS = 7;
+/* Position of every table in a zone (x in % of width, y in units from the top). Tables without a saved spot go in a tidy grid below the placed ones. */
+function placeAll(list){
+  const out = new Map(), pos = list.filter(t=>typeof t.x === "number"), loose = list.filter(t=>typeof t.x !== "number");
+  pos.forEach(t => out.set(String(t.number), { x:t.x, y:t.y*6.2 }));
+  const base = pos.length ? Math.max(...pos.map(t=>t.y*6.2 + (SHAPES[t.shape]||SHAPES.sq)[1])) + 24 : 24;
+  loose.forEach((t,i) => out.set(String(t.number), { x:2 + (i%COLS)*13.6, y:base + Math.floor(i/COLS)*90 }));
   return out;
 }
 function mapHtml(day){
@@ -974,58 +989,69 @@ function mapHtml(day){
   if (!list.length) return `<li class="empty">No tables set up yet.${mgr ? `<br><button class="btn primary" data-act="settables" style="margin-top:10px">Set up tables</button>` : " Ask a manager to add them in More."}</li>`;
   const st = new Map(list.map(t => [String(t.number), tableState(t, day)])), c = k => [...st.values()].filter(v=>v.s===k).length;
   const zones = [...new Set(list.map(t=>t.zone || "Main"))].sort((a,b)=>(a==="Not on the map")-(b==="Not on the map"));
-  if (!zones.includes(mapZone)) mapZone = zones[0];
-  const zt = list.filter(t=>(t.zone||"Main")===mapZone), lay = layoutOf(zt);
-  const sc = Math.max(mapScale, Math.min(($("list").clientWidth || 360)/1000, 1.6));
+  if (!zones.includes(mapZone) || (mapZone==="Not on the map" && !zoneChosen)) mapZone = zones[0];
+  const zt = list.filter(t=>(t.zone||"Main")===mapZone), planned = mapEdit || zt.some(t=>typeof t.x === "number");
   $("sum").textContent = selected===iso(new Date()) ? `${c("free")} free, ${c("seated")+c("long")} seated, ${c("arrived")} waiting, ${c("late")} late` : `${c("booked")} tables booked`;
-  const tiles = zt.map(t => {
-    const s = st.get(String(t.number)), sh = SHAPES[t.shape] ? t.shape : "sq", [w,h] = SHAPES[sh], p = lay.get(String(t.number));
-    const x = Math.max(0, Math.min(p.x, 100-w/10)), y = Math.max(0, Math.min(p.y, 100-h/6.2)), bottom = s.sub || (t.seats ? `${t.seats} seats` : "");
+  const tile = (t, cls, style) => {
+    const s = st.get(String(t.number)), sh = SHAPES[t.shape] ? t.shape : "sq", bottom = s.sub || (t.seats ? `${t.seats} seats` : "");
     const dim = (moveId && s.s!=="free") || (!moveId && mine && s.res && s.res.server && s.res.server!==me?.name), tgt = moveId && s.s==="free";
-    return `<button class="mt${dim?" dim":""}${tgt?" tgt":""}" data-tile="${esc(t.number)}" data-s="${s.s}" data-sh="${sh}" style="left:${x}%;top:${y}%;width:${w/10}%;height:${h/6.2}%" aria-label="Table ${esc(t.number)}"><span class="in"><span class="a">${esc(s.top)}</span><b>${esc(t.number)}</b><span class="c">${esc(bottom)}</span></span></button>`;
-  }).join("");
+    return `<button class="mt${cls}${dim?" dim":""}${tgt?" tgt":""}" data-tile="${esc(t.number)}" data-s="${s.s}" data-sh="${sh}"${style?` style="${style}"`:""} aria-label="Table ${esc(t.number)}"><span class="in"><span class="a">${esc(s.top)}</span><b>${esc(t.number)}</b><span class="c">${esc(bottom)}</span></span></button>`;
+  };
+  let body;
+  if (planned) {
+    const lay = placeAll(zt), fitSc = ($("list").clientWidth || 360)/1000, sc = Math.max(.25, Math.min(1.8, mapScale ?? Math.max(fitSc, .62)));
+    curSc = sc; curFit = fitSc;
+    let H = 620; zt.forEach(t => { H = Math.max(H, lay.get(String(t.number)).y + (SHAPES[t.shape]||SHAPES.sq)[1] + 24); });
+    const tiles = zt.map(t => {
+      const [w,h] = SHAPES[SHAPES[t.shape] ? t.shape : "sq"], p = lay.get(String(t.number)), x = Math.max(0, Math.min(p.x, 100-w/10)), y = Math.max(0, p.y);
+      return tile(t, "", `left:${x}%;top:${y/H*100}%;width:${w/10}%;height:${h/H*100}%`);
+    }).join("");
+    body = `<div class="mapscroll"><div class="canvas" data-h="${H}" style="width:${1000*sc}px;height:${H*sc}px;font-size:${14*sc}px">${tiles}</div></div>`;
+  } else {
+    body = `<div class="gridmap">${zt.map(t=>tile(t, " g", "")).join("")}</div>${mgr ? `<p class="sum" style="margin:10px 0 0">Tap <b>Edit layout</b> to arrange tables like your floor plan.</p>` : ""}`;
+  }
   const lg = [["free","Free"],["soon","Soon"],["arrived","Arrived"],["seated","Seated"],["late","Late"],["blocked","Blocked"]];
   return `<li class="mapwrap${mapEdit?" mapedit":""}"><div class="mapbar"><div class="zonechips">${zones.map(z=>`<button class="btn sm" data-zone="${esc(z)}" aria-pressed="${z===mapZone}">${esc(z)}</button>`).join("")}</div>
-    <div class="mapctl"><button class="btn sm" data-mz="-" aria-label="Zoom map out">−</button><button class="btn sm" data-mz="+" aria-label="Zoom map in">+</button>${mgr ? `<button class="btn sm" data-medit aria-pressed="${mapEdit}">${mapEdit ? "Done" : "Edit layout"}</button>` : ""}</div></div>
+    <div class="mapctl">${planned ? `<button class="btn sm" data-mz="-" aria-label="Zoom map out">−</button><button class="btn sm" data-mz="fit" aria-label="Fit the whole map on screen">Fit</button><button class="btn sm" data-mz="+" aria-label="Zoom map in">+</button>` : ""}${mgr ? `<button class="btn sm" data-medit aria-pressed="${mapEdit}">${mapEdit ? "Done" : "Edit layout"}</button>` : ""}</div></div>
     ${mvr ? `<div class="movebar"><span>Moving ${esc(mvr.name)} from table ${esc(mvr.table)}: tap the new table</span><button class="btn sm" data-mvcancel>Cancel</button></div>` : ""}
-    ${mapEdit ? `<p class="sum" style="margin:0 0 8px">Drag tables to move them. Tap a table to change its seats, zone or shape. <button class="btn sm" data-mauto>Auto-arrange</button></p>` : ""}
-    <div class="legend">${lg.map(l=>`<span><i class="${l[0]}"></i>${l[1]}</span>`).join("")}</div>
-    <div class="mapscroll"><div class="canvas" style="width:${1000*sc}px;height:${620*sc}px;font-size:${14*sc}px">${tiles}</div></div></li>`;
+    ${mapEdit ? `<p class="sum" style="margin:0 0 8px">Tap <b>Auto-arrange</b> to place every table in a grid, then drag tables into position. Tap a table to change its seats, zone or shape. <button class="btn sm" data-mauto>Auto-arrange</button></p>` : ""}
+    <div class="legend">${lg.map(l=>`<span><i class="${l[0]}"></i>${l[1]}</span>`).join("")}</div>${body}</li>`;
 }
 $("list").addEventListener("click", e => {
   const tile = e.target.closest("[data-tile]"); if (tile) { if (moveId) doMove(tile.dataset.tile); else if (!mapEdit) openTable(tile.dataset.tile); return; }
   if (e.target.closest("[data-mvcancel]")) { moveId = null; return render(); }
-  const zc = e.target.closest("[data-zone]"); if (zc) { mapZone = zc.dataset.zone; return render(); }
-  const mz = e.target.closest("[data-mz]"); if (mz) { mapScale = Math.max(.5, Math.min(1.6, mapScale + (mz.dataset.mz==="+" ? .1 : -.1))); store.set("mscale", String(mapScale)); return render(); }
+  const zc = e.target.closest("[data-zone]"); if (zc) { mapZone = zc.dataset.zone; zoneChosen = true; return render(); }
+  const mz = e.target.closest("[data-mz]"); if (mz) { const k = mz.dataset.mz; mapScale = Math.max(.25, Math.min(1.8, k==="fit" ? curFit : curSc * (k==="+" ? 1.25 : 1/1.25))); store.set("mscale", String(mapScale)); return render(); }
   if (e.target.closest("[data-medit]")) { mapEdit = !mapEdit; return render(); }
   if (e.target.closest("[data-mauto]")) return autoArrange();
   if (e.target.dataset.act==="settables") openTablesMgr();
 });
 async function autoArrange(){
-  const zt = tables.filter(t=>(t.zone||"Main")===mapZone).map(t=>({ ...t, x:undefined, y:undefined })), lay = layoutOf(zt);
-  try { for (const t of zt) await updateDoc(doc(db,"tables",t.id), { x:r1(lay.get(String(t.number)).x), y:r1(lay.get(String(t.number)).y) }); toast("Tables arranged"); }
+  const zt = tables.filter(t=>(t.zone||"Main")===mapZone);
+  try { for (let i=0; i<zt.length; i++) await updateDoc(doc(db,"tables",zt[i].id), { x:r1(2 + (i%COLS)*13.6), y:r1((24 + Math.floor(i/COLS)*90)/6.2) }); toast("Tables arranged"); }
   catch { toast("Couldn't arrange. Try again."); }
 }
-/* Drag tables in Edit layout mode */
+/* Drag tables in Edit layout mode (x in % of width, y in units) */
 $("list").addEventListener("pointerdown", e => {
   if (!mapEdit) return; const el = e.target.closest(".mt"); if (!el) return;
-  const rect = el.parentElement.getBoundingClientRect(), x = parseFloat(el.style.left), y = parseFloat(el.style.top);
-  mapDrag = { el, rect, w:parseFloat(el.style.width), h:parseFloat(el.style.height), dx:(e.clientX-rect.left)/rect.width*100 - x, dy:(e.clientY-rect.top)/rect.height*100 - y, sx:e.clientX, sy:e.clientY, moved:false, x, y };
+  const cv = el.parentElement, rect = cv.getBoundingClientRect(), H = Number(cv.dataset.h) || 620, sh = SHAPES[el.dataset.sh] || SHAPES.sq;
+  const x = parseFloat(el.style.left), yU = parseFloat(el.style.top)/100*H;
+  mapDrag = { el, rect, H, w:sh[0], h:sh[1], dx:(e.clientX-rect.left)/rect.width*100 - x, dy:(e.clientY-rect.top)/rect.height*H - yU, sx:e.clientX, sy:e.clientY, moved:false, x, yU };
   try { el.setPointerCapture(e.pointerId); } catch {}
 });
 addEventListener("pointermove", e => {
   const d = mapDrag; if (!d) return;
   if (!d.moved && Math.hypot(e.clientX-d.sx, e.clientY-d.sy) < 6) return;
   d.moved = true;
-  d.x = Math.max(0, Math.min(100-d.w, (e.clientX-d.rect.left)/d.rect.width*100 - d.dx));
-  d.y = Math.max(0, Math.min(100-d.h, (e.clientY-d.rect.top)/d.rect.height*100 - d.dy));
-  d.el.style.left = d.x + "%"; d.el.style.top = d.y + "%";
+  d.x = Math.max(0, Math.min(100-d.w/10, (e.clientX-d.rect.left)/d.rect.width*100 - d.dx));
+  d.yU = Math.max(0, Math.min(d.H-d.h, (e.clientY-d.rect.top)/d.rect.height*d.H - d.dy));
+  d.el.style.left = d.x + "%"; d.el.style.top = (d.yU/d.H*100) + "%";
 });
 addEventListener("pointerup", async () => {
   const d = mapDrag; if (!d) return; mapDrag = null;
   const num = d.el.dataset.tile, t = tables.find(x=>String(x.number)===num);
   if (!d.moved) openTablesMgrFor(t || { number:num });
-  else if (t) { try { await updateDoc(doc(db,"tables",t.id), { x:r1(d.x), y:r1(d.y) }); } catch { toast("Couldn't save the position. Try again."); } }
+  else if (t) { try { await updateDoc(doc(db,"tables",t.id), { x:r1(d.x), y:r1(d.yU/6.2) }); } catch { toast("Couldn't save the position. Try again."); } }
   else toast("Add this table in Tables and seats first, then move it.");
   render();
 });
@@ -1036,6 +1062,7 @@ function openTablesMgrFor(t){
   $("tablesDlg").showModal();
 }
 $("tabMap").onclick = () => { tab="map"; render(); };
+document.querySelector(".seg").addEventListener("click", () => { tabTouched = true; });
 let qsParty = 2, qsName = "", qsServer = "";
 const dayOf = date => all.filter(r=>r.date===date);
 function openTable(num){
