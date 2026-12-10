@@ -148,7 +148,10 @@ dialog{max-height:92dvh;overflow:auto}
 .mapctl{display:flex;gap:6px}
 .list>li{min-width:0}
 .mapwrap{min-width:0;max-width:100%}
-.mapscroll{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);max-height:72dvh}
+.mapview{position:relative;overflow:hidden;touch-action:none;cursor:grab;border:1px solid var(--line);border-radius:12px;background:var(--card);-webkit-user-select:none;user-select:none}
+.mapview .canvas{position:absolute;left:0;top:0;transform-origin:0 0}
+.canvas.tiny .mt .a,.canvas.tiny .mt .c{display:none}
+.canvas.tiny .mt b{font-size:1em}
 .canvas{position:relative;background-image:radial-gradient(color-mix(in srgb,var(--ink) 14%,transparent) 1px,transparent 1px);background-size:2.5% 4%}
 .mt{position:absolute;display:grid;place-items:center;padding:0;min-width:0;min-height:0;overflow:hidden;line-height:1.1;border:2px dashed color-mix(in srgb,var(--ink) 40%,transparent);background:transparent;border-radius:.5em;user-select:none;-webkit-user-select:none}
 .mt .in{display:grid;place-items:center;gap:1px;max-width:96%}
@@ -716,7 +719,7 @@ function subscribe(){
 
 /* ---------- Render ---------- */
 function render(){
-  if (mapDrag) return;
+  if (mapDrag || mapGest) return;
   if (tab!=="map") { mapEdit = false; moveId = null; }
   const end = addDays(weekStart,6);
   const o = { month:"short", day:"numeric" };
@@ -759,6 +762,7 @@ function render(){
   checkAlerts(late);
   maybeBrief();
   if ($("tableDlg").open && !$("tableBody").contains(document.activeElement)) renderTable();
+  if (tab==="map") applyView();
   $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : tab==="hk" ? hkHtml(day) : tab==="map" ? mapHtml(day) : rows.length ? rows.map(r=>{
     const clash = day.find(o=>o.id!==r.id && String(o.table)===String(r.table) && !["cancelled","noshow","completed"].includes(o.status) && !["cancelled","noshow","completed"].includes(r.status) && Math.abs(mins(o.time)-mins(r.time))<CONFLICT_MIN);
     return `<li class="res" data-s="${r.status}" data-id="${r.id}">
@@ -971,7 +975,22 @@ function tableState(t, day){
   if (next) return { s:"free", top:"", sub:`Next ${fmtTime(next.time)}` };
   return { s:"free", top:"", sub:"" };
 }
-let curSc = 1, curFit = .4;
+let curSc = 1, curFit = .4, curH = 620, panX = 0, panY = 0, panReset = true, mapGest = null, panBlock = 0;
+const ptrs = new Map();
+/* Apply scale and pan to the live map without re-rendering, keeping the canvas reachable */
+function applyView(){
+  const view = $("list").querySelector(".mapview"), cv = view && view.querySelector(".canvas"); if (!cv) return;
+  const W = 1000*curSc, Hh = curH*curSc, maxVh = Math.max(300, Math.round(window.innerHeight*0.62)), vh = Math.min(Hh, maxVh), vwid = view.clientWidth || 360;
+  view.style.height = vh + "px";
+  panX = W <= vwid ? (vwid-W)/2 : Math.min(0, Math.max(vwid-W, panX));
+  panY = Hh <= vh ? 0 : Math.min(0, Math.max(vh-Hh, panY));
+  cv.style.width = W + "px"; cv.style.height = Hh + "px"; cv.style.fontSize = Math.max(14*curSc, 10) + "px";
+  cv.style.transform = `translate(${panX}px,${panY}px)`; cv.classList.toggle("tiny", curSc < .6);
+}
+function zoomAt(newSc, fx, fy){
+  newSc = Math.max(.2, Math.min(2, newSc)); const k = newSc/curSc;
+  panX = fx - (fx-panX)*k; panY = fy - (fy-panY)*k; curSc = newSc; mapScale = newSc; applyView();
+}
 const COLS = 7;
 /* Position of every table in a zone (x in % of width, y in units from the top). Tables without a saved spot go in a tidy grid below the placed ones. */
 function placeAll(list){
@@ -999,14 +1018,16 @@ function mapHtml(day){
   };
   let body;
   if (planned) {
-    const lay = placeAll(zt), fitSc = ($("list").clientWidth || 360)/1000, sc = Math.max(.25, Math.min(1.8, mapScale ?? Math.max(fitSc, .62)));
-    curSc = sc; curFit = fitSc;
+    if (panReset) { panX = 0; panY = 0; panReset = false; }
+    const lay = placeAll(zt), fitSc = ($("list").clientWidth || 360)/1000;
+    curFit = fitSc; curSc = Math.max(.2, Math.min(2, mapScale ?? fitSc));
     let H = 620; zt.forEach(t => { H = Math.max(H, lay.get(String(t.number)).y + (SHAPES[t.shape]||SHAPES.sq)[1] + 24); });
+    curH = H;
     const tiles = zt.map(t => {
       const [w,h] = SHAPES[SHAPES[t.shape] ? t.shape : "sq"], p = lay.get(String(t.number)), x = Math.max(0, Math.min(p.x, 100-w/10)), y = Math.max(0, p.y);
       return tile(t, "", `left:${x}%;top:${y/H*100}%;width:${w/10}%;height:${h/H*100}%`);
     }).join("");
-    body = `<div class="mapscroll"><div class="canvas" data-h="${H}" style="width:${1000*sc}px;height:${H*sc}px;font-size:${14*sc}px">${tiles}</div></div>`;
+    body = `<div class="mapview" style="height:${Math.min(H*curSc, Math.max(300, Math.round(window.innerHeight*0.62)))}px"><div class="canvas${curSc<.6?" tiny":""}" data-h="${H}" style="width:${1000*curSc}px;height:${H*curSc}px;font-size:${Math.max(14*curSc,10)}px;transform:translate(${panX}px,${panY}px)">${tiles}</div></div><p class="sum" style="margin:6px 0 0">Drag to move around. Pinch or use + and − to zoom.</p>`;
   } else {
     body = `<div class="gridmap">${zt.map(t=>tile(t, " g", "")).join("")}</div>${mgr ? `<p class="sum" style="margin:10px 0 0">Tap <b>Edit layout</b> to arrange tables like your floor plan.</p>` : ""}`;
   }
@@ -1018,10 +1039,14 @@ function mapHtml(day){
     <div class="legend">${lg.map(l=>`<span><i class="${l[0]}"></i>${l[1]}</span>`).join("")}</div>${body}</li>`;
 }
 $("list").addEventListener("click", e => {
-  const tile = e.target.closest("[data-tile]"); if (tile) { if (moveId) doMove(tile.dataset.tile); else if (!mapEdit) openTable(tile.dataset.tile); return; }
+  const tile = e.target.closest("[data-tile]"); if (tile) { if (Date.now() < panBlock) return; if (moveId) doMove(tile.dataset.tile); else if (!mapEdit) openTable(tile.dataset.tile); return; }
   if (e.target.closest("[data-mvcancel]")) { moveId = null; return render(); }
-  const zc = e.target.closest("[data-zone]"); if (zc) { mapZone = zc.dataset.zone; zoneChosen = true; return render(); }
-  const mz = e.target.closest("[data-mz]"); if (mz) { const k = mz.dataset.mz; mapScale = Math.max(.25, Math.min(1.8, k==="fit" ? curFit : curSc * (k==="+" ? 1.25 : 1/1.25))); store.set("mscale", String(mapScale)); return render(); }
+  const zc = e.target.closest("[data-zone]"); if (zc) { mapZone = zc.dataset.zone; zoneChosen = true; panReset = true; return render(); }
+  const mz = e.target.closest("[data-mz]"); if (mz) {
+    const k = mz.dataset.mz, v = $("list").querySelector(".mapview");
+    if (k==="fit") { mapScale = null; store.set("mscale", ""); panReset = true; return render(); }
+    zoomAt(curSc * (k==="+" ? 1.25 : 1/1.25), (v?.clientWidth||300)/2, (v?.clientHeight||200)/2); store.set("mscale", String(curSc)); return;
+  }
   if (e.target.closest("[data-medit]")) { mapEdit = !mapEdit; return render(); }
   if (e.target.closest("[data-mauto]")) return autoArrange();
   if (e.target.dataset.act==="settables") openTablesMgr();
@@ -1031,86 +1056,107 @@ async function autoArrange(){
   try { for (let i=0; i<zt.length; i++) await updateDoc(doc(db,"tables",zt[i].id), { x:r1(2 + (i%COLS)*13.6), y:r1((24 + Math.floor(i/COLS)*90)/6.2) }); toast("Tables arranged"); }
   catch { toast("Couldn't arrange. Try again."); }
 }
-/* Drag tables in Edit layout mode (x in % of width, y in units) */
+/* Move around the map: drag to pan, two fingers to pinch-zoom. In Edit layout, dragging a table moves it. */
+const hyp = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
 $("list").addEventListener("pointerdown", e => {
-  if (!mapEdit) return; const el = e.target.closest(".mt"); if (!el) return;
-  const cv = el.parentElement, rect = cv.getBoundingClientRect(), H = Number(cv.dataset.h) || 620, sh = SHAPES[el.dataset.sh] || SHAPES.sq;
-  const x = parseFloat(el.style.left), yU = parseFloat(el.style.top)/100*H;
-  mapDrag = { el, rect, H, w:sh[0], h:sh[1], dx:(e.clientX-rect.left)/rect.width*100 - x, dy:(e.clientY-rect.top)/rect.height*H - yU, sx:e.clientX, sy:e.clientY, moved:false, x, yU };
-  try { el.setPointerCapture(e.pointerId); } catch {}
+  const view = e.target.closest(".mapview"); if (!view) return;
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  const el = e.target.closest(".mt");
+  if (mapEdit && el && ptrs.size === 1) {
+    const cv = el.parentElement, rect = cv.getBoundingClientRect(), H = Number(cv.dataset.h) || 620, sh = SHAPES[el.dataset.sh] || SHAPES.sq;
+    const x = parseFloat(el.style.left), yU = parseFloat(el.style.top)/100*H;
+    mapDrag = { el, rect, H, w:sh[0], h:sh[1], dx:(e.clientX-rect.left)/rect.width*100 - x, dy:(e.clientY-rect.top)/rect.height*H - yU, sx:e.clientX, sy:e.clientY, moved:false, x, yU };
+    return;
+  }
+  if (mapDrag) return;
+  const pts = [...ptrs.values()];
+  if (pts.length === 1) mapGest = { type:"pan", sx:e.clientX, sy:e.clientY, px:panX, py:panY, moved:false };
+  else if (pts.length >= 2) mapGest = { type:"pinch", d:hyp(pts[0], pts[1]) || 1, sc:curSc, moved:true };
 });
 addEventListener("pointermove", e => {
-  const d = mapDrag; if (!d) return;
-  if (!d.moved && Math.hypot(e.clientX-d.sx, e.clientY-d.sy) < 6) return;
-  d.moved = true;
-  d.x = Math.max(0, Math.min(100-d.w/10, (e.clientX-d.rect.left)/d.rect.width*100 - d.dx));
-  d.yU = Math.max(0, Math.min(d.H-d.h, (e.clientY-d.rect.top)/d.rect.height*d.H - d.dy));
-  d.el.style.left = d.x + "%"; d.el.style.top = (d.yU/d.H*100) + "%";
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  const d = mapDrag;
+  if (d) {
+    if (!d.moved && Math.hypot(e.clientX-d.sx, e.clientY-d.sy) < 6) return;
+    d.moved = true;
+    d.x = Math.max(0, Math.min(100-d.w/10, (e.clientX-d.rect.left)/d.rect.width*100 - d.dx));
+    d.yU = Math.max(0, Math.min(d.H-d.h, (e.clientY-d.rect.top)/d.rect.height*d.H - d.dy));
+    d.el.style.left = d.x + "%"; d.el.style.top = (d.yU/d.H*100) + "%"; return;
+  }
+  const g = mapGest; if (!g) return;
+  if (g.type === "pan") {
+    if (!g.moved && Math.hypot(e.clientX-g.sx, e.clientY-g.sy) < 6) return;
+    g.moved = true; panX = g.px + (e.clientX-g.sx); panY = g.py + (e.clientY-g.sy); applyView();
+  } else {
+    const pts = [...ptrs.values()], view = $("list").querySelector(".mapview"); if (pts.length < 2 || !view) return;
+    const r = view.getBoundingClientRect();
+    zoomAt(g.sc * hyp(pts[0], pts[1]) / g.d, (pts[0].x+pts[1].x)/2 - r.left, (pts[0].y+pts[1].y)/2 - r.top);
+  }
 });
-addEventListener("pointerup", async () => {
-  const d = mapDrag; if (!d) return; mapDrag = null;
-  const num = d.el.dataset.tile, t = tables.find(x=>String(x.number)===num);
-  if (!d.moved) openTablesMgrFor(t || { number:num });
-  else if (t) { try { await updateDoc(doc(db,"tables",t.id), { x:r1(d.x), y:r1(d.yU/6.2) }); } catch { toast("Couldn't save the position. Try again."); } }
-  else toast("Add this table in Tables and seats first, then move it.");
-  render();
-});
-addEventListener("pointercancel", () => { mapDrag = null; render(); });
+async function endPointer(e, cancelled){
+  ptrs.delete(e.pointerId);
+  const d = mapDrag;
+  if (d) {
+    mapDrag = null;
+    const num = d.el.dataset.tile, t = tables.find(x=>String(x.number)===num);
+    if (cancelled) { render(); return; }
+    if (!d.moved) openTablesMgrFor(t || { number:num });
+    else if (t) { try { await updateDoc(doc(db,"tables",t.id), { x:r1(d.x), y:r1(d.yU/6.2) }); } catch { toast("Couldn't save the position. Try again."); } }
+    else toast("Add this table in Tables and seats first, then move it.");
+    render(); return;
+  }
+  const g = mapGest; if (!g) return;
+  if (g.type === "pinch" && ptrs.size === 1) { const p = [...ptrs.values()][0]; mapGest = { type:"pan", sx:p.x, sy:p.y, px:panX, py:panY, moved:true }; return; }
+  if (ptrs.size === 0) {
+    if (g.moved) { panBlock = Date.now() + 250; if (mapScale != null) store.set("mscale", String(mapScale)); }
+    mapGest = null; if (g.moved) render();
+  }
+}
+addEventListener("pointerup", e => endPointer(e, false));
+addEventListener("pointercancel", e => endPointer(e, true));
+$("list").addEventListener("wheel", e => {
+  const v = e.target.closest(".mapview"); if (!v) return; e.preventDefault();
+  const r = v.getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey) zoomAt(curSc * (e.deltaY < 0 ? 1.1 : 1/1.1), e.clientX-r.left, e.clientY-r.top);
+  else { panX -= e.deltaX; panY -= e.deltaY; applyView(); }
+}, { passive:false });
+let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (tab==="map") render(); }, 150); });
 function openTablesMgrFor(t){
   renderTablesMgr(); $("ttMsg").textContent = "";
   $("tt_from").value = t.number; $("tt_to").value = ""; $("tt_seats").value = t.seats || ""; $("tt_zone").value = (t.zone && t.zone!=="Not on the map") ? t.zone : (mapZone==="Not on the map" ? "" : mapZone); $("tt_shape").value = t.shape || "sq";
   $("tablesDlg").showModal();
 }
-$("tabMap").onclick = () => { tab="map"; render(); };
+$("tabMap").onclick = () => { tab="map"; panReset = true; render(); };
 document.querySelector(".seg").addEventListener("click", () => { tabTouched = true; });
-let qsParty = 2, qsName = "", qsServer = "";
 const dayOf = date => all.filter(r=>r.date===date);
 function openTable(num){
-  tableSel = String(num); qsParty = 2; qsName = ""; qsServer = me?.role==="server" ? me.name : "";
+  tableSel = String(num);
   $("tBlock").hidden = me?.role !== "manager";
   renderTable(); $("tableDlg").showModal();
 }
-const partyCard = r => `<div class="party"><b>${esc(r.name)}</b> · party of ${esc(r.party)}<br><small>${STATUS[r.status]} · ${fmtTime(r.time)}${r.server?" · "+esc(r.server):""}${r.status==="seated"&&r.seatedAt?" · seated "+dur(Date.now()-r.seatedAt)+" ago":""}${r.notes?" · "+esc(r.notes):""}${r.hookah?" · Hookah: "+esc(r.hookah):""}</small></div>
-  <div style="display:grid;gap:8px;margin-top:8px">${r.status==="reserved" ? `<button class="btn primary" data-tnext="${r.id}">Arrived</button><button class="btn" data-tforce="${r.id}">Seat now</button>` : NEXT[r.status] ? `<button class="btn primary" data-tnext="${r.id}">${NEXT[r.status][1]}</button>` : ""}${["arrived","seated"].includes(r.status) ? `<button class="btn" data-tmove="${r.id}">Move to another table</button>` : ""}<button class="btn" data-tedit="${r.id}">Edit</button></div>`;
-const quickSeat = t => `<div class="party" style="display:grid;gap:10px"><b>Seat a party now</b>
-  <div class="stepper"><button class="btn" data-qs="-" aria-label="Fewer guests">−</button><b id="qsParty">${qsParty}</b><button class="btn" data-qs="+" aria-label="More guests">+</button><span class="sum" style="margin:0">guests${t.seats ? ` (table seats ${t.seats})` : ""}</span></div>
-  <input id="qsName" maxlength="40" placeholder="Name (optional)" value="${esc(qsName)}" autocomplete="off" autocapitalize="words">
-  <select id="qsServer" aria-label="Server"><option value="">No server</option>${[...new Set(staffList.map(x=>x.name))].map(nm=>`<option ${nm===qsServer?"selected":""}>${esc(nm)}</option>`).join("")}</select>
-  <button class="btn primary" data-qseat>Seat now</button></div>`;
+const nextBtn = (r, cls) => NEXT[r.status] && NEXT[r.status][0] !== "seated" ? `<button class="btn ${cls}" data-tnext="${r.id}">${NEXT[r.status][1]}</button>` : "";
+const partyCard = r => `<div class="party"><b>${esc(r.name)}</b> · party of ${esc(r.party)}<br><small>${STATUS[r.status]} · ${fmtTime(r.time)}${r.server?" · "+esc(r.server):""}${r.notes?" · "+esc(r.notes):""}${r.hookah?" · Hookah: "+esc(r.hookah):""}</small></div>
+  <div style="display:grid;gap:8px;margin-top:8px">${nextBtn(r,"primary")}${["reserved","arrived","seated"].includes(r.status) ? `<button class="btn" data-tmove="${r.id}">Move to another table</button>` : ""}<button class="btn" data-tedit="${r.id}">Edit</button></div>`;
 function renderTable(){
   const t = tables.find(x=>String(x.number)===tableSel) || { number:tableSel, seats:0 };
-  const day = dayOf(selected), st = tableState(t, day), today = selected===iso(new Date()), n = new Date();
+  const day = dayOf(selected), st = tableState(t, day), n = new Date();
   const rows = day.filter(r=>String(r.table)===tableSel && !["cancelled","noshow"].includes(r.status)).sort((a,b)=>a.time.localeCompare(b.time));
   $("tableTitle").textContent = `Table ${tableSel}${t.seats ? " · "+t.seats+" seats" : ""}${t.zone ? " · "+t.zone : ""}`;
   let html = "";
   if (st.s==="blocked") { const b = blockAt(selected, tableSel, `${pad(n.getHours())}:${pad(n.getMinutes())}`); html += `<p class="sum" style="margin:0 0 8px">Blocked${b?.reason ? ": "+esc(b.reason) : ""}.</p>`; }
-  if (st.res) html += partyCard(st.res); else if (today && st.s==="free") html += quickSeat(t);
+  if (st.res) html += partyCard(st.res);
   const others = rows.filter(r=>!st.res || r.id!==st.res.id);
-  if (others.length) html += `<p class="sum" style="margin:12px 0 4px">${st.res ? "Other bookings" : "Bookings"}</p><ul class="slist">${others.map(r=>`<li><span>${fmtTime(r.time)} · ${esc(r.name)} (${esc(r.party)})<br><small>${STATUS[r.status]}${r.server ? " · "+esc(r.server) : ""}</small></span><span style="display:flex;gap:6px">${NEXT[r.status] ? `<button class="btn sm primary" data-tnext="${r.id}">${NEXT[r.status][1]}</button>` : ""}<button class="btn sm" data-tedit="${r.id}">Edit</button></span></li>`).join("")}</ul>`;
-  else if (!st.res && !(today && st.s==="free")) html += `<p class="sum" style="margin:0">No bookings at this table on this day.</p>`;
+  if (others.length) html += `<p class="sum" style="margin:12px 0 4px">${st.res ? "Other bookings" : "Bookings"}</p><ul class="slist">${others.map(r=>`<li><span>${fmtTime(r.time)} · ${esc(r.name)} (${esc(r.party)})<br><small>${STATUS[r.status]}${r.server ? " · "+esc(r.server) : ""}</small></span><span style="display:flex;gap:6px">${nextBtn(r,"sm primary")}<button class="btn sm" data-tedit="${r.id}">Edit</button></span></li>`).join("")}</ul>`;
+  else if (!st.res) html += `<p class="sum" style="margin:0">No bookings at this table on this day.</p>`;
   $("tableBody").innerHTML = html;
 }
-async function quickSeatNow(){
-  const t = tables.find(x=>String(x.number)===tableSel), n = new Date();
-  if (t?.seats && qsParty > Number(t.seats) && !confirm(`Table ${tableSel} seats ${t.seats}. Seat ${qsParty} anyway?`)) return;
-  try {
-    await addDoc(col, { date:iso(n), time:`${pad(n.getHours())}:${pad(n.getMinutes())}`, table:tableSel, party:qsParty, name:qsName.trim() || "Walk-in", phone:"", server:qsServer, status:"seated", notes:"", hookah:"", hookahDone:false, seatedAt:Date.now(), createdAt:serverTimestamp(), createdBy:me.name, history:[hist("Seated as walk-in")] });
-    $("tableDlg").close(); toast(`Table ${tableSel} seated`);
-  } catch { toast("Couldn't seat the party. Try again."); }
-}
 $("tableBody").onclick = e => {
-  const d = e.target.dataset;
-  if (d.qs) { qsParty = Math.max(1, Math.min(30, qsParty + (d.qs==="+" ? 1 : -1))); $("qsParty").textContent = qsParty; return; }
-  if ("qseat" in d) return quickSeatNow();
-  const id = d.tnext || d.tforce || d.tedit || d.tmove; if (!id) return;
+  const d = e.target.dataset, id = d.tnext || d.tedit || d.tmove; if (!id) return;
   const r = all.find(x=>x.id===id); if (!r) return;
   if (d.tnext) nextStatus(r);
-  if (d.tforce) nextStatus(r, "seated");
   if (d.tedit) { $("tableDlg").close(); openForm(r); }
   if (d.tmove) { moveId = r.id; $("tableDlg").close(); tab = "map"; render(); toast("Tap the table to move them to"); }
 };
-$("tableBody").addEventListener("input", e => { if (e.target.id==="qsName") qsName = e.target.value; });
-$("tableBody").addEventListener("change", e => { if (e.target.id==="qsServer") qsServer = e.target.value; });
 async function doMove(num){
   const r = all.find(x=>x.id===moveId);
   if (!r || r.date!==selected || String(num)===String(r.table)) { moveId = null; return render(); }
