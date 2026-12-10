@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Reservation checklist</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#F3F0E8">
-<script>try{var d=document.documentElement,t=localStorage.getItem("theme")||"olive",z=localStorage.getItem("tsize");if(t!=="auto")d.dataset.theme=t;if(z&&z!=="normal")d.dataset.size=z}catch(e){document.documentElement.dataset.theme="olive"}</script>
+<meta name="theme-color" content="#F1F5F9">
+<script>try{var d=document.documentElement,t=localStorage.getItem("theme")||"ocean",z=localStorage.getItem("tsize");if(t!=="auto")d.dataset.theme=t;if(z&&z!=="normal")d.dataset.size=z}catch(e){document.documentElement.dataset.theme="ocean"}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -196,6 +196,12 @@ dialog{max-height:92dvh;overflow:auto}
 .mt.g[data-sh=diamond]{transform:none}
 .mt.g[data-sh=diamond] .in{transform:none}
 .gridmap .mt .a,.gridmap .mt .c{font-size:.72em}
+.net{font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.net.ok{color:var(--seated);border-color:var(--seated)}
+.net.sync{background:color-mix(in srgb,var(--arrived) 22%,var(--card));border-color:var(--arrived)}
+.net.off{background:color-mix(in srgb,var(--reserved) 28%,var(--card));border-color:var(--reserved)}
+.ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-130%);background:var(--brand);color:var(--on);padding:7px 14px;border-radius:999px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}
+.mapview{-webkit-touch-callout:none}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -239,7 +245,7 @@ dialog{max-height:92dvh;overflow:auto}
 <!-- App -->
 <main id="app" class="wrap" hidden>
   <header>
-    <h1>Reservations</h1>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1>Reservations</h1><span id="net" class="net" role="status"></span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" id="addBtn" hidden>New reservation</button>
       <button class="btn" id="mineBtn" aria-pressed="false">My tables</button>
@@ -298,6 +304,7 @@ dialog{max-height:92dvh;overflow:auto}
     </div>
     <label>Customer name <input id="f_name" required maxlength="60" autocomplete="off" autocapitalize="words"></label>
     <label>Phone number <input id="f_phone" type="tel" maxlength="25" autocomplete="off"></label>
+    <div id="guestBox" class="party" hidden></div>
     <label>Server <input id="f_server" list="servers" maxlength="40" autocomplete="off"></label>
     <datalist id="servers"></datalist>
     <datalist id="tableOpts"></datalist>
@@ -305,7 +312,11 @@ dialog{max-height:92dvh;overflow:auto}
       <label>Status <select id="f_status"></select></label>
       <label>Notes <input id="f_notes" maxlength="120" placeholder="Allergy, birthday, high chair"></label>
     </div>
-    <label>Hookah prep <input id="f_hookah" maxlength="120" placeholder="e.g. 2 hookahs, double apple and mint"></label>
+    <label>Hookah prep <input id="f_hookah" maxlength="200" placeholder="e.g. 2 hookahs, double apple and mint"></label>
+    <div id="hkPick" class="party" hidden>
+      <div class="g2"><select id="hk_flavor" aria-label="Flavor"></select><select id="hk_size" aria-label="Size"></select></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="hk_qty" type="number" min="1" max="20" value="1" inputmode="numeric" aria-label="How many" style="width:5.5rem"><button type="button" class="btn sm primary" id="hk_add">Add to hookah prep</button></div>
+    </div>
     <label id="repWrap">Repeat weekly
       <select id="f_repeat"><option value="1">Doesn't repeat</option><option value="4">Every week, 4 bookings</option><option value="8">Every week, 8 bookings</option></select>
     </label>
@@ -356,6 +367,18 @@ dialog{max-height:92dvh;overflow:auto}
     <div class="actions"><button class="btn" id="decorClose">Close</button></div>
   </div>
 </dialog>
+<dialog id="hookahDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0">Hookah menu</h2>
+    <p class="sum" style="margin:0">Flavors</p>
+    <ul class="slist" id="hkFlavors"></ul>
+    <div class="noteadd"><input id="hkNewFlavor" maxlength="40" placeholder="Add a flavor" autocomplete="off" aria-label="New flavor"><button class="btn sm primary" id="hkAddFlavor">Add</button></div>
+    <p class="sum" style="margin:0">Sizes</p>
+    <ul class="slist" id="hkSizes"></ul>
+    <div class="noteadd"><input id="hkNewSize" maxlength="30" placeholder="Add a size (Regular, Large)" autocomplete="off" aria-label="New size"><button class="btn sm primary" id="hkAddSize">Add</button></div>
+    <div class="actions"><button class="btn primary" id="hookahClose">Done</button></div>
+  </div>
+</dialog>
 <dialog id="tablesDlg">
   <div style="padding:18px;display:grid;gap:12px">
     <h2 style="font:700 1.3rem var(--serif);margin:0">Tables and seats</h2>
@@ -387,6 +410,7 @@ dialog{max-height:92dvh;overflow:auto}
     <button class="btn" id="alertBtn">Alerts (sound and vibration)</button>
     <button class="btn" id="trashBtn">Trash (restore deleted)</button>
     <button class="btn" id="installBtn">Install on home screen</button>
+    <button class="btn" id="hookahBtn" hidden>Hookah menu</button>
     <button class="btn" id="tablesBtn" hidden>Tables and seats</button>
     <button class="btn" id="blockBtn" hidden>Block a table</button>
     <button class="btn" id="staffBtn" hidden>Servers and PINs</button>
@@ -499,19 +523,19 @@ const THEMES = [
   { id:"auto", name:"Auto (matches your phone)", c:["#EEF3F1","#FFFFFF","#0F766E","#E9B44C"] },
   { id:"teal", name:"Calm teal", c:["#EEF3F1","#FFFFFF","#0F766E","#E9B44C"] },
   { id:"midnight", name:"Midnight lounge", c:["#0E1424","#171F36","#8B93FF","#FFB86B"] },
-  { id:"olive", name:"Olive and sand (default)", c:["#F3F0E8","#FFFFFF","#4F6B3A","#C8742F"] },
-  { id:"ocean", name:"Clean ocean", c:["#F1F5F9","#FFFFFF","#2563EB","#F97316"] },
+  { id:"olive", name:"Olive and sand", c:["#F3F0E8","#FFFFFF","#4F6B3A","#C8742F"] },
+  { id:"ocean", name:"Clean ocean (default)", c:["#F1F5F9","#FFFFFF","#2563EB","#F97316"] },
   { id:"plum", name:"Plum and gold", c:["#F6F3F8","#FFFFFF","#6B3FA0","#D4A017"] },
   { id:"graphite", name:"Graphite and mint", c:["#121416","#1C2023","#3DDC97","#FFC857"] }
 ];
 const SIZES = [["normal","Normal"],["large","Large"],["xl","Extra large"]];
-let theme = store.get("theme") || "olive", tsize = store.get("tsize") || "normal";
+let theme = store.get("theme") || "ocean", tsize = store.get("tsize") || "normal";
 function applyLook(){
   const d = document.documentElement;
   if (theme==="auto") delete d.dataset.theme; else d.dataset.theme = theme;
   if (tsize==="normal") delete d.dataset.size; else d.dataset.size = tsize;
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = getComputedStyle(d).getPropertyValue("--bg").trim() || "#F3F0E8";
+  if (m) m.content = getComputedStyle(d).getPropertyValue("--bg").trim() || "#F1F5F9";
 }
 function renderLook(){
   $("palList").innerHTML = THEMES.map(t=>`<button class="btn pal" data-th="${t.id}" aria-pressed="${theme===t.id}"><span class="sw">${t.c.map(x=>`<i style="background:${x}"></i>`).join("")}</span><span>${t.name}</span></button>`).join("");
@@ -606,6 +630,13 @@ const wlHtml = items => items.length ? items.map((w,i)=>{
     <div class="row2"><button class="btn sm primary" data-act="wseat">Seat now</button><button class="btn sm" data-act="wleft">Left / remove</button>${w.phone?`<a href="tel:${esc(w.phone)}">Call</a>`:""}</div></li>`;
 }).join("") : `<li class="empty">No one is waiting. Tap Add to waitlist for walk-ins.</li>`;
 
+/* Writes never block the screen: offline, Firestore queues them and syncs later */
+const ack = p => new Promise((res, rej) => {
+  let late = false; const t = setTimeout(() => { late = true; res("queued"); }, 1200);
+  p.then(v => { clearTimeout(t); if (!late) res(v); }, err => { clearTimeout(t); if (late) toast("A change couldn't be saved. Check your connection and sign-in."); else rej(err); });
+});
+const wUpd = (...a) => ack(updateDoc(...a)), wAdd = (...a) => ack(addDoc(...a)), wDel = (...a) => ack(deleteDoc(...a)), wSet = (...a) => ack(setDoc(...a));
+let hookahMenu = { flavors:[], sizes:[] }, netPending = false, netCache = false;
 let weekStart = mondayOf(new Date());
 let selected = iso(new Date());
 let all = [];           // reservations in the visible week
@@ -637,7 +668,8 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
     mine = me.role !== "manager";
     $("mineBtn").setAttribute("aria-pressed", mine);
     $("who").textContent = `Signed in as ${me.name}`;
-    $("staffBtn").hidden = $("expBtn").hidden = $("blockBtn").hidden = $("tablesBtn").hidden = me.role !== "manager";
+    $("staffBtn").hidden = $("expBtn").hidden = $("blockBtn").hidden = $("tablesBtn").hidden = $("hookahBtn").hidden = me.role !== "manager";
+    setNet();
     $("login").hidden = true; $("app").hidden = false; $("loginMsg").textContent = "";
     tab = "map"; tabTouched = false; tablesSeen = false;
     subscribe(); render(); bump();
@@ -692,7 +724,7 @@ async function makeAccount(name, role, pin){
   try {
     const a = getAuth(sec);
     const cred = await createUserWithEmailAndPassword(a, login, pin + PIN_SUFFIX);
-    await setDoc(doc(db,"staff",cred.user.uid), { name, role, login });
+    await wSet(doc(db,"staff",cred.user.uid), { name, role, login });
     await signOut(a);
   } finally { deleteApp(sec); }
 }
@@ -710,12 +742,12 @@ $("slist").onclick = async e => {
   const s = staffList.find(x=>x.id===id); if (!s) return;
   if (del) {
     if (!confirm(`Remove ${s.name}? They will no longer be able to sign in.`)) return;
-    try { await deleteDoc(doc(db,"staff",id)); } catch { toast("Couldn't remove. Try again."); }
+    try { await wDel(doc(db,"staff",id)); } catch { toast("Couldn't remove. Try again."); }
     return;
   }
   const pin = prompt(`New 4 digit PIN for ${s.name}:`); if (pin === null) return;
   if (!/^\d{4}$/.test(pin)) return sayStaff("PIN must be exactly 4 digits.");
-  try { await makeAccount(s.name, s.role, pin); await deleteDoc(doc(db,"staff",id)); sayStaff(`${s.name}'s PIN was reset. They sign in again with the new PIN.`, true); }
+  try { await makeAccount(s.name, s.role, pin); await wDel(doc(db,"staff",id)); sayStaff(`${s.name}'s PIN was reset. They sign in again with the new PIN.`, true); }
   catch { sayStaff("Couldn't reset the PIN. Check your connection and try again."); }
 };
 
@@ -725,8 +757,8 @@ function subscribe(){
   loaded.res = loaded.wl = false; primed = false; Object.values(seen).forEach(x=>x.clear());
   const start = iso(weekStart), end = iso(addDays(weekStart,6));
   const rng = c => query(c, where("date",">=",start), where("date","<=",end));
-  const u1 = onSnapshot(rng(col),
-    snap => { all = snap.docs.map(d => ({ id:d.id, ...d.data() })).filter(r=>!r.deleted); loaded.res = true; render(); },
+  const u1 = onSnapshot(rng(col), { includeMetadataChanges:true },
+    snap => { all = snap.docs.map(d => ({ id:d.id, ...d.data() })).filter(r=>!r.deleted); loaded.res = true; netPending = !!snap.metadata?.hasPendingWrites; netCache = !!snap.metadata?.fromCache; setNet(); render(); },
     err => toast("Can't load reservations. Check your connection and sign-in."));
   const u2 = onSnapshot(rng(wlCol), snap => { wl = snap.docs.map(d => ({ id:d.id, ...d.data() })); loaded.wl = true; render(); }, () => {});
   const u3 = onSnapshot(rng(blocksCol), snap => { blocks = snap.docs.map(d => ({ id:d.id, ...d.data() })); render(); }, () => {});
@@ -738,6 +770,7 @@ function subscribe(){
     tables = docsT.filter(d=>!d.kind).sort((a,b)=>String(a.number).localeCompare(String(b.number),undefined,{numeric:true}));
     decor = docsT.filter(d=>d.kind==="label" || d.kind==="wall");
     layoutLocked = !!docsT.find(d=>d.id==="_layout")?.locked;
+    const hk = docsT.find(d=>d.id==="_hookah"); hookahMenu = { flavors:hk?.flavors || [], sizes:hk?.sizes || [] }; fillHookahPick(); if ($("hookahDlg").open) renderHookahMgr();
     $("tableOpts").innerHTML = tables.map(t=>`<option value="${esc(t.number)}" label="${esc(t.seats)} seats${t.zone?" · "+esc(t.zone):""}">`).join("");
     if ($("tablesDlg").open) renderTablesMgr();
     render();
@@ -747,7 +780,7 @@ function subscribe(){
 
 /* ---------- Render ---------- */
 function render(){
-  if (mapDrag || mapGest) return;
+  if (mapDrag || mapGest || mapCarry) return;
   if (tab!=="map") { mapEdit = false; moveId = null; if (mapFull) { mapFull = false; document.documentElement.style.overflow = ""; } }
   const end = addDays(weekStart,6);
   const o = { month:"short", day:"numeric" };
@@ -777,7 +810,7 @@ function render(){
   const waiting = wl.filter(w=>w.date===selected && w.status==="waiting").sort((a,b)=>a.addedAt-b.addedAt);
   $("wlCount").textContent = waiting.length ? `(${waiting.length})` : "";
   $("tabRes").setAttribute("aria-pressed", tab==="res"); $("tabWl").setAttribute("aria-pressed", tab==="wl"); $("tabHk").setAttribute("aria-pressed", tab==="hk"); $("tabMap").setAttribute("aria-pressed", tab==="map");
-  if (tab==="wl") $("sum").textContent = waiting.length ? `${waiting.length} waiting, ${waiting.reduce((n,w)=>n+Number(w.party||0),0)} guests` : "";
+  if (tab==="wl") $("sum").textContent = wlSummary(waiting);
   const hkAll = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)), hkPend = hkAll.filter(r=>!r.hookahDone).length;
   $("hkCount").textContent = hkPend ? `(${hkPend})` : "";
   if (tab==="hk") $("sum").textContent = hkAll.length ? `${hkPend} to prepare, ${hkAll.length-hkPend} done` : "";
@@ -832,7 +865,7 @@ $("list").addEventListener("change", async e => {
   } else {
     patch.hookahDone = e.target.checked; patch.history = arrayUnion(hist(`Hookah prep marked ${e.target.checked?"done":"not done"}`));
   }
-  try { await updateDoc(doc(db,"reservations",r.id), patch); }
+  try { await wUpd(doc(db,"reservations",r.id), patch); }
   catch { toast("Couldn't update. Try again."); render(); }
 });
 $("list").addEventListener("click", async e => {
@@ -840,7 +873,7 @@ $("list").addEventListener("click", async e => {
   if (li.dataset.wid) {
     const w = wl.find(x=>x.id===li.dataset.wid); if (!w) return;
     if (act==="wseat") { const n=new Date(); openForm({ date:iso(n), time:`${pad(n.getHours())}:${pad(n.getMinutes())}`, party:w.party, name:w.name, phone:w.phone, status:"seated" }, { wl:w.id }); }
-    if (act==="wleft") { try { await updateDoc(doc(db,"waitlist",w.id), { status:"left" }); } catch { toast("Couldn't update. Try again."); } }
+    if (act==="wleft") { try { await wUpd(doc(db,"waitlist",w.id), { status:"left" }); } catch { toast("Couldn't update. Try again."); } }
     return;
   }
   const r = all.find(x=>x.id===li.dataset.id); if (!r) return;
@@ -860,7 +893,7 @@ function openForm(r, o = {}){
   $("dlgTitle").textContent = editingId ? "Edit reservation" : o.dup ? "Duplicate reservation" : o.wl ? "Seat from waitlist" : "New reservation";
   $("delBtn").hidden = $("dupBtn").hidden = !editingId; $("fMsg").textContent = "";
   $("repWrap").hidden = !!editingId; $("f_repeat").value = "1";
-  $("f_hookah").value = r?.hookah || "";
+  $("f_hookah").value = r?.hookah || ""; $("guestBox").hidden = true; fillHookahPick(); setTimeout(lookupGuest, 0);
   $("histBox").hidden = !(editingId && r.history?.length);
   $("hist").innerHTML = (editingId && r.history || []).slice().reverse().map(h=>`<li>${new Date(h.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${esc(h.by)}: ${esc(h.t)}</li>`).join("");
   $("f_date").value = r?.date || selected; $("f_time").value = r?.time || "";
@@ -877,7 +910,7 @@ $("form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = {
     date:$("f_date").value, time:$("f_time").value, table:$("f_table").value.trim().toUpperCase(),
-    party:Number($("f_party").value), name:$("f_name").value.trim(), phone:$("f_phone").value.trim(),
+    party:Number($("f_party").value), name:$("f_name").value.trim(), phone:$("f_phone").value.trim(), phoneKey:digitsOf($("f_phone").value),
     server:$("f_server").value.trim(), status:$("f_status").value, notes:$("f_notes").value.trim(), hookah:$("f_hookah").value.trim()
   };
   const bkey = data.date+data.time+data.table, blk = blockAt(data.date, data.table, data.time);
@@ -901,16 +934,16 @@ $("form").addEventListener("submit", async e => {
       if (data.status==="seated" && old.status!=="seated") patch.seatedAt = Date.now();
       if (data.status==="completed" && old.status!=="completed") patch.doneAt = Date.now();
       if (ch.length) patch.history = arrayUnion(hist("Edited: " + ch.join("; ")));
-      await updateDoc(doc(db,"reservations",editingId), patch);
+      await wUpd(doc(db,"reservations",editingId), patch);
     } else {
       const reps = Math.max(1, Number($("f_repeat").value) || 1);
       for (let i=0; i<reps; i++) {
-        await addDoc(col, { ...data, date:iso(addDays(parse(data.date), 7*i)), status:i ? "reserved" : data.status,
+        await wAdd(col, { ...data, date:iso(addDays(parse(data.date), 7*i)), status:i ? "reserved" : data.status,
           ...(data.status==="seated" && !i ? { seatedAt:Date.now() } : {}), hookahDone:false,
           createdAt:serverTimestamp(), createdBy:me.name, history:[hist(reps>1 ? `Created (week ${i+1} of ${reps})` : "Created")] });
       }
     }
-    if (wlFrom) { await updateDoc(doc(db,"waitlist",wlFrom), { status:"seated" }); wlFrom = null; tab = "res"; }
+    if (wlFrom) { await wUpd(doc(db,"waitlist",wlFrom), { status:"seated" }); wlFrom = null; tab = "res"; }
     $("fMsg").dataset.ok = "";
     $("dlg").close();
     // jump to the saved day/week so it's visible
@@ -922,13 +955,13 @@ $("form").addEventListener("submit", async e => {
 });
 
 const restore = async id => {
-  try { await updateDoc(doc(db,"reservations",id), { deleted:false, history:arrayUnion(hist("Restored from trash")) }); toast("Reservation restored"); }
+  try { await wUpd(doc(db,"reservations",id), { deleted:false, history:arrayUnion(hist("Restored from trash")) }); toast("Reservation restored"); }
   catch { toast("Couldn't restore. Try again."); }
 };
 $("delBtn").onclick = async () => {
   const id = editingId;
   try {
-    await updateDoc(doc(db,"reservations",id), { deleted:true, deletedAt:Date.now(), deletedBy:me.name, history:arrayUnion(hist("Deleted")) });
+    await wUpd(doc(db,"reservations",id), { deleted:true, deletedAt:Date.now(), deletedBy:me.name, history:arrayUnion(hist("Deleted")) });
     $("dlg").close(); toast("Reservation deleted", { label:"Undo", fn:()=>restore(id) });
   } catch { toast("Couldn't delete. Try again."); }
 };
@@ -937,7 +970,7 @@ $("wlCancel").onclick = () => $("wlDlg").close();
 $("wlForm").addEventListener("submit", async e => {
   e.preventDefault();
   try {
-    await addDoc(wlCol, { date:selected, name:$("w_name").value.trim(), party:Number($("w_party").value), phone:$("w_phone").value.trim(),
+    await wAdd(wlCol, { date:selected, name:$("w_name").value.trim(), party:Number($("w_party").value), phone:$("w_phone").value.trim(),
       quote:Number($("w_quote").value)||0, status:"waiting", addedAt:Date.now(), by:me.name });
     $("wlForm").reset(); $("w_quote").value = 20; $("wlDlg").close(); toast("Added to waitlist");
   } catch { toast("Couldn't add. Try again."); }
@@ -980,7 +1013,7 @@ async function nextStatus(r, force){
   const patch = { status:v, updatedAt:serverTimestamp(), history:arrayUnion(hist(`Status: ${STATUS[r.status]} → ${STATUS[v]}`)) };
   if (v==="seated") patch.seatedAt = Date.now();
   if (v==="completed") patch.doneAt = Date.now();
-  try { await updateDoc(doc(db,"reservations",r.id), patch); } catch { toast("Couldn't update. Try again."); }
+  try { await wUpd(doc(db,"reservations",r.id), patch); } catch { toast("Couldn't update. Try again."); }
 }
 
 /* ---------- Table map ---------- */
@@ -1010,7 +1043,7 @@ function baseState(t, day){
   if (selected !== iso(n)) return mine.length ? { s:"booked", top:`${mine.length} booking${mine.length>1?"s":""}`, sub:`First ${fmtTime(mine[0].time)}` } : { s:"free", top:"", sub:"" };
   const blk = blockAt(selected, num, nowT); if (blk) return { s:"blocked", top:"Blocked", sub:blk.reason || "" };
   const seated = mine.find(r=>r.status==="seated");
-  if (seated) { const ms = seated.seatedAt ? Date.now()-seated.seatedAt : 0; return { s: ms>LONG_MIN*60000 ? "long" : "seated", top: seated.seatedAt ? dur(ms) : "Seated", sub:`${seated.party} guests`, res:seated }; }
+  if (seated) { const ms = seated.seatedAt ? Date.now()-seated.seatedAt : 0; return { s: ms>LONG_MIN*60000 ? "long" : "seated", top: seated.seatedAt ? dur(ms) : "Seated", sub:estSub(seated), res:seated }; }
   const late = mine.find(r=>lateBy(r)>=LATE_MIN); if (late) return { s:"late", top:`Late ${dur(lateBy(late)*60000)}`, sub:late.name, res:late };
   const arr = mine.find(r=>r.status==="arrived"); if (arr) return { s:"arrived", top:"Here", sub:arr.name, res:arr };
   const next = mine.find(r=>r.status==="reserved");
@@ -1113,7 +1146,7 @@ function mapHtml(day){
   return `<li class="mapwrap${mapEdit?" mapedit":""}${mapFull?" mapfull":""}">
     <div class="mapbar">${mapFull ? `<button class="btn sm" data-mfull aria-label="Close full screen map">Close</button>` : ""}<div class="zonechips">${zones.map(z=>`<button class="btn sm" data-zone="${esc(z)}" aria-pressed="${z===mapZone}">${esc(z)}</button>`).join("")}</div></div>
     <div class="mapbar2">${positioned && !mapEdit ? `<button class="btn sm" data-mmode>${planned ? "Grid view" : "Map view"}</button>` : ""}${mapFull ? "" : `<button class="btn sm" data-mfull>Full screen</button>`}<button class="btn sm" data-mkey aria-pressed="${keyOpen}">Key</button>${mgr ? (layoutLocked ? `<button class="btn sm" data-medit>Layout locked</button>` : `<button class="btn sm" data-medit aria-pressed="${mapEdit}">${mapEdit ? "Done" : "Edit layout"}</button>`) : ""}</div>
-    ${keyOpen ? `<div class="legend">${lg.map(l=>`<span><i class="${l[0]}"></i>${l[1]}</span>`).join("")}</div>` : ""}
+    ${keyOpen ? `<div class="legend">${lg.map(l=>`<span><i class="${l[0]}"></i>${l[1]}</span>`).join("")}<span>~ time = likely free</span></div>` : ""}
     ${mvr ? `<div class="movebar"><span>Moving ${esc(mvr.name)} from table ${esc(mvr.table)}: tap the new table</span><button class="btn sm" data-mvcancel>Cancel</button></div>` : ""}
     ${tools}${body}</li>`;
 }
@@ -1121,7 +1154,7 @@ function mapHtml(day){
 /* Layout editing helpers (undo, labels, walls, copy, lock) */
 const decId = () => "d" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const pushUndo = fn => { undoStack.push(fn); if (undoStack.length > 25) undoStack.shift(); render(); };
-const setPos = (id, o) => updateDoc(doc(db,"tables",id), { x:o.x ?? deleteField(), y:o.y ?? deleteField() });
+const setPos = (id, o) => wUpd(doc(db,"tables",id), { x:o.x ?? deleteField(), y:o.y ?? deleteField() });
 async function undoLayout(){
   const fn = undoStack.pop(); if (!fn) return toast("Nothing to undo.");
   try { await fn(); toast("Undone"); } catch { toast("Couldn't undo. Try again."); }
@@ -1135,9 +1168,9 @@ async function autoArrange(){
   } catch { toast("Couldn't arrange. Try again."); }
 }
 const viewCenter = () => { const v = $("list").querySelector(".mapview"), w = v?.clientWidth || 300, h = v?.clientHeight || 300; return { x:Math.max(2, Math.min(88, ((w/2 - panX)/curSc)/10)), y:Math.max(0, ((h/2 - panY)/curSc)/6.2) }; };
-async function addDecor(data){ const id = decId(); await setDoc(doc(db,"tables",id), { ...data, zone:mapZone }); pushUndo(() => deleteDoc(doc(db,"tables",id))); }
+async function addDecor(data){ const id = decId(); await wSet(doc(db,"tables",id), { ...data, zone:mapZone }); pushUndo(() => wDel(doc(db,"tables",id))); }
 async function setLocked(v){
-  try { await setDoc(doc(db,"tables","_layout"), { kind:"settings", locked:v }, { merge:true }); layoutLocked = v; if (v) { mapEdit = false; undoStack.length = 0; } toast(v ? "Layout locked" : "Layout unlocked"); }
+  try { await wSet(doc(db,"tables","_layout"), { kind:"settings", locked:v }, { merge:true }); layoutLocked = v; if (v) { mapEdit = false; undoStack.length = 0; } toast(v ? "Layout locked" : "Layout unlocked"); }
   catch { toast("Couldn't change the lock. Try again."); }
   render();
 }
@@ -1147,13 +1180,13 @@ async function copyLayout(src){
   const dstT = tables.filter(t=>(t.zone||"Main")===mapZone).sort((a,b)=>numSort(a.number,b.number));
   const oldPos = dstT.map(t=>({ id:t.id, x:t.x, y:t.y, shape:t.shape })), oldDec = decor.filter(d=>d.zone===mapZone).map(d=>({ ...d })), srcDec = decor.filter(d=>d.zone===src).map(d=>({ ...d })), created = [];
   try {
-    for (let i=0; i<Math.min(srcT.length, dstT.length); i++) await updateDoc(doc(db,"tables",dstT[i].id), { x:srcT[i].x, y:srcT[i].y, shape:srcT[i].shape || "sq" });
-    for (const d of oldDec) await deleteDoc(doc(db,"tables",d.id));
-    for (const d of srcDec) { const id = decId(), rest = { ...d }; delete rest.id; await setDoc(doc(db,"tables",id), { ...rest, zone:mapZone }); created.push(id); }
+    for (let i=0; i<Math.min(srcT.length, dstT.length); i++) await wUpd(doc(db,"tables",dstT[i].id), { x:srcT[i].x, y:srcT[i].y, shape:srcT[i].shape || "sq" });
+    for (const d of oldDec) await wDel(doc(db,"tables",d.id));
+    for (const d of srcDec) { const id = decId(), rest = { ...d }; delete rest.id; await wSet(doc(db,"tables",id), { ...rest, zone:mapZone }); created.push(id); }
     pushUndo(async () => {
-      for (const id of created) await deleteDoc(doc(db,"tables",id));
-      for (const d of oldDec) { const rest = { ...d }; delete rest.id; await setDoc(doc(db,"tables",d.id), rest); }
-      for (const o of oldPos) await updateDoc(doc(db,"tables",o.id), { x:o.x ?? deleteField(), y:o.y ?? deleteField(), shape:o.shape || "sq" });
+      for (const id of created) await wDel(doc(db,"tables",id));
+      for (const d of oldDec) { const rest = { ...d }; delete rest.id; await wSet(doc(db,"tables",d.id), rest); }
+      for (const o of oldPos) await wUpd(doc(db,"tables",o.id), { x:o.x ?? deleteField(), y:o.y ?? deleteField(), shape:o.shape || "sq" });
     });
     toast(`Layout copied from ${src}`);
   } catch { toast("Couldn't copy the layout. Try again."); }
@@ -1180,10 +1213,10 @@ $("decorBody").onclick = async e => {
     if (ds.dcopy) { $("decorDlg").close(); return copyLayout(ds.dcopy); }
     if (!d) return;
     const ref = doc(db,"tables",d.id), old = { ...d }; delete old.id;
-    if ("dsave" in ds) { const text = $("dText").value.trim(); if (!text) return; await updateDoc(ref, { text }); pushUndo(() => updateDoc(ref, { text:old.text })); $("decorDlg").close(); }
-    else if ("ddel" in ds) { await deleteDoc(ref); pushUndo(() => setDoc(ref, old)); $("decorDlg").close(); }
-    else if ("drot" in ds) { const dir = d.dir==="v" ? "h" : "v"; await updateDoc(ref, { dir }); pushUndo(() => updateDoc(ref, { dir:old.dir || "h" })); }
-    else if ("dlong" in ds || "dshort" in ds) { const len = Math.max(50, Math.min(1000, (d.len||200) + ("dlong" in ds ? 50 : -50))); await updateDoc(ref, { len }); pushUndo(() => updateDoc(ref, { len:old.len || 200 })); }
+    if ("dsave" in ds) { const text = $("dText").value.trim(); if (!text) return; await wUpd(ref, { text }); pushUndo(() => wUpd(ref, { text:old.text })); $("decorDlg").close(); }
+    else if ("ddel" in ds) { await wDel(ref); pushUndo(() => wSet(ref, old)); $("decorDlg").close(); }
+    else if ("drot" in ds) { const dir = d.dir==="v" ? "h" : "v"; await wUpd(ref, { dir }); pushUndo(() => wUpd(ref, { dir:old.dir || "h" })); }
+    else if ("dlong" in ds || "dshort" in ds) { const len = Math.max(50, Math.min(1000, (d.len||200) + ("dlong" in ds ? 50 : -50))); await wUpd(ref, { len }); pushUndo(() => wUpd(ref, { len:old.len || 200 })); }
   } catch { toast("Couldn't save. Try again."); }
   render();
 };
@@ -1224,7 +1257,15 @@ $("list").addEventListener("click", async e => {
 });
 
 /* Move around the map: drag to pan, two fingers to pinch-zoom, double-tap to zoom. In Edit layout, dragging a table, label or wall moves it. */
+let carryT = 0, carryStart = { x:0, y:0 }, mapCarry = null;
 const hyp = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+/* Press and hold a booked table, then drag it onto a free table to move the booking */
+function startCarry(res, x, y){
+  carryT = 0; mapGest = null; moveId = res.id; render();
+  const g = document.createElement("div"); g.className = "ghost"; g.textContent = `${res.name} · table ${res.table}`;
+  g.style.left = x + "px"; g.style.top = y + "px"; document.body.appendChild(g); mapCarry = { g };
+  try { if (navigator.vibrate) navigator.vibrate(20); } catch {}
+}
 $("list").addEventListener("pointerdown", e => {
   const view = e.target.closest(".mapview"); if (!view) return;
   ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
@@ -1237,12 +1278,18 @@ $("list").addEventListener("pointerdown", e => {
     return;
   }
   if (mapDrag) return;
+  if (!mapEdit && !moveId && el && el.classList.contains("mt") && ptrs.size === 1) {
+    const t = tables.find(x=>String(x.number)===el.dataset.tile), s0 = t && tableState(t, dayOf(selected));
+    if (s0 && s0.res && !s0.joined) { clearTimeout(carryT); carryStart = { x:e.clientX, y:e.clientY }; carryT = setTimeout(() => startCarry(s0.res, carryStart.x, carryStart.y), 450); }
+  }
   const pts = [...ptrs.values()];
   if (pts.length === 1) mapGest = { type:"pan", sx:e.clientX, sy:e.clientY, px:panX, py:panY, moved:false };
   else if (pts.length >= 2) mapGest = { type:"pinch", d:hyp(pts[0], pts[1]) || 1, sc:curSc, moved:true };
 });
 addEventListener("pointermove", e => {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (carryT && Math.hypot(e.clientX-carryStart.x, e.clientY-carryStart.y) > 8) { clearTimeout(carryT); carryT = 0; }
+  if (mapCarry) { mapCarry.g.style.left = e.clientX + "px"; mapCarry.g.style.top = e.clientY + "px"; return; }
   const d = mapDrag;
   if (d) {
     if (!d.moved && Math.hypot(e.clientX-d.sx, e.clientY-d.sy) < 6) return;
@@ -1269,7 +1316,13 @@ function doubleTap(x, y){
   else { zoomAt(Math.min(2, curSc*2.4), x-r.left, y-r.top); saveView(); }
 }
 async function endPointer(e, cancelled){
-  ptrs.delete(e.pointerId);
+  ptrs.delete(e.pointerId); clearTimeout(carryT); carryT = 0;
+  if (mapCarry) {
+    const c = mapCarry; mapCarry = null; c.g.remove(); panBlock = Date.now() + 400;
+    const hit = !cancelled && document.elementFromPoint ? document.elementFromPoint(e.clientX, e.clientY) : null, tgtEl = hit && hit.closest("[data-tile]");
+    if (tgtEl) doMove(tgtEl.dataset.tile); else { moveId = null; render(); }
+    return;
+  }
   const d = mapDrag;
   if (d) {
     mapDrag = null;
@@ -1282,7 +1335,7 @@ async function endPointer(e, cancelled){
     } else {
       const dd = decor.find(x=>x.id===d.el.dataset.did);
       if (!d.moved) { if (dd) openDecor(dd.kind==="wall" ? "wall" : "label", dd.id); }
-      else if (dd) { const old = { x:dd.x, y:dd.y }, ref = doc(db,"tables",dd.id); try { await updateDoc(ref, { x:r1(d.x), y:r1(d.yU/6.2) }); pushUndo(() => updateDoc(ref, old)); } catch { toast("Couldn't save the position. Try again."); } }
+      else if (dd) { const old = { x:dd.x, y:dd.y }, ref = doc(db,"tables",dd.id); try { await wUpd(ref, { x:r1(d.x), y:r1(d.yU/6.2) }); pushUndo(() => wUpd(ref, old)); } catch { toast("Couldn't save the position. Try again."); } }
     }
     render(); return;
   }
@@ -1322,7 +1375,7 @@ function openTable(num){
   renderTable(); $("tableDlg").showModal();
 }
 const nextBtn = (r, cls) => NEXT[r.status] && NEXT[r.status][0] !== "seated" ? `<button class="btn ${cls}" data-tnext="${r.id}">${NEXT[r.status][1]}</button>` : "";
-const partyCard = r => `<div class="party"><b>${esc(r.name)}</b> · party of ${esc(r.party)}<br><small>${STATUS[r.status]} · ${fmtTime(r.time)}${r.server?" · "+esc(r.server):""}${r.notes?" · "+esc(r.notes):""}${r.hookah?" · Hookah: "+esc(r.hookah):""}</small></div>
+const partyCard = r => `<div class="party"><b>${esc(r.name)}</b> · party of ${esc(r.party)}<br><small>${STATUS[r.status]} · ${fmtTime(r.time)}${r.server?" · "+esc(r.server):""}${r.notes?" · "+esc(r.notes):""}${r.hookah?" · Hookah: "+esc(r.hookah):""}${r.status==="seated" && estFree(r) ? ` · likely free around ${fmtTime(hm(estFree(r).end))}` : ""}</small></div>
   <div style="display:grid;gap:8px;margin-top:8px">${nextBtn(r,"primary")}${["reserved","arrived","seated"].includes(r.status) ? `<button class="btn" data-tmove="${r.id}">Move to another table</button>` : ""}<button class="btn" data-tedit="${r.id}">Edit</button></div>`;
 function renderTable(){
   const t = tables.find(x=>String(x.number)===tableSel) || { number:tableSel, seats:0 };
@@ -1353,8 +1406,8 @@ async function doMove(num){
   if (tableState(t, dayOf(selected)).s !== "free") return toast(`Table ${num} isn't free.`);
   const from = r.table; moveId = null;
   try {
-    await updateDoc(doc(db,"reservations",r.id), { table:String(num), updatedAt:serverTimestamp(), history:arrayUnion(hist(`Moved from table ${from} to ${num}`)) });
-    toast(`Moved to table ${num}`, { label:"Undo", fn:() => updateDoc(doc(db,"reservations",r.id), { table:from, updatedAt:serverTimestamp(), history:arrayUnion(hist(`Moved back to table ${from}`)) }) });
+    await wUpd(doc(db,"reservations",r.id), { table:String(num), updatedAt:serverTimestamp(), history:arrayUnion(hist(`Moved from table ${from} to ${num}`)) });
+    toast(`Moved to table ${num}`, { label:"Undo", fn:() => wUpd(doc(db,"reservations",r.id), { table:from, updatedAt:serverTimestamp(), history:arrayUnion(hist(`Moved back to table ${from}`)) }) });
   } catch { toast("Couldn't move the party. Try again."); }
   render();
 }
@@ -1372,7 +1425,7 @@ $("tablesBtn").onclick = openTablesMgr;
 $("ttClose").onclick = () => $("tablesDlg").close();
 $("tablesList").onclick = async e => {
   const id = e.target.dataset.rmtable; if (!id) return;
-  try { await deleteDoc(doc(db,"tables",id)); } catch { toast("Couldn't remove. Try again."); }
+  try { await wDel(doc(db,"tables",id)); } catch { toast("Couldn't remove. Try again."); }
 };
 $("tableForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -1387,7 +1440,7 @@ $("tableForm").addEventListener("submit", async e => {
   }
   const ref = n => doc(db,"tables","t"+encodeURIComponent(n));
   try {
-    for (const n of nums) await setDoc(ref(n), { number:n, seats, zone, shape:$("tt_shape").value }, { merge:true });
+    for (const n of nums) await wSet(ref(n), { number:n, seats, zone, shape:$("tt_shape").value }, { merge:true });
     let note = "";
     if (nums.length === 1) {
       const known = new Set([...tables.map(t=>String(t.number)), from]), unknown = link.filter(x=>!known.has(x));
@@ -1396,14 +1449,109 @@ $("tableForm").addEventListener("submit", async e => {
         const cur = tables.find(t=>String(t.number)===from), oldMembers = cur?.group ? tables.filter(t=>t.group===cur.group).map(t=>String(t.number)) : [];
         if (link.length) {
           const gid = cur?.group || "g" + Date.now().toString(36);
-          for (const n of [from, ...link]) await setDoc(ref(n), { group:gid }, { merge:true });
-          for (const n of oldMembers) if (n!==from && !link.includes(n)) await setDoc(ref(n), { group:deleteField() }, { merge:true });
-        } else if (cur?.group) { for (const n of oldMembers) await setDoc(ref(n), { group:deleteField() }, { merge:true }); }
+          for (const n of [from, ...link]) await wSet(ref(n), { group:gid }, { merge:true });
+          for (const n of oldMembers) if (n!==from && !link.includes(n)) await wSet(ref(n), { group:deleteField() }, { merge:true });
+        } else if (cur?.group) { for (const n of oldMembers) await wSet(ref(n), { group:deleteField() }, { merge:true }); }
       }
     }
     $("tableForm").reset(); msg.style.color = "var(--seated)"; msg.textContent = `${nums.length} table${nums.length>1?"s":""} saved.${note}`;
   } catch { msg.style.color = ""; msg.textContent = "Couldn't save. Check your connection and that the rules include tables."; }
 });
+
+/* ---------- Table turn estimates ---------- */
+const DEFAULT_STAY = 75;
+const hm = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function avgStayMin(){
+  const st = all.filter(r=>r.status==="completed" && r.seatedAt && r.doneAt).map(r=>(r.doneAt-r.seatedAt)/60000).filter(m=>m>=10 && m<=300);
+  return st.length >= 3 ? Math.round(st.reduce((a,b)=>a+b,0)/st.length) : DEFAULT_STAY;
+}
+function estFree(r){
+  if (r.status !== "seated" || !r.seatedAt) return null;
+  const end = r.seatedAt + avgStayMin()*60000; return { end, left:Math.round((end-Date.now())/60000) };
+}
+function estSub(r){ const e = estFree(r); return e ? (e.left > 1 ? `~${fmtTime(hm(e.end))}` : "due now") : `${r.party} guests`; }
+function wlSummary(waiting){
+  const base = waiting.length ? `${waiting.length} waiting, ${waiting.reduce((n,w)=>n+Number(w.party||0),0)} guests` : "";
+  const lefts = all.filter(r=>r.date===iso(new Date())).map(estFree).filter(Boolean).map(e=>e.left).sort((a,b)=>a-b);
+  const nxt = lefts.length ? (lefts[0] > 1 ? `Next table likely frees in about ${lefts[0]} min` : "A table should free up any minute") : "";
+  return [base, nxt].filter(Boolean).join(" · ");
+}
+
+/* ---------- Guest history ---------- */
+const digitsOf = v => String(v || "").replace(/\D/g, "");
+let guestT = 0, guestSeq = 0;
+async function lookupGuest(){
+  const box = $("guestBox"), raw = $("f_phone").value.trim(), key = digitsOf(raw), seq = ++guestSeq;
+  if (key.length < 7) { box.hidden = true; return; }
+  try {
+    const [a, b] = await Promise.all([getDocs(query(col, where("phoneKey","==",key))), getDocs(query(col, where("phone","==",raw)))]);
+    if (seq !== guestSeq) return;
+    const seenIds = new Map(); [...a.docs, ...b.docs].forEach(d => seenIds.set(d.id, { id:d.id, ...d.data() }));
+    renderGuest([...seenIds.values()].filter(r=>!r.deleted && r.id !== editingId));
+  } catch { box.hidden = true; }
+}
+function renderGuest(past){
+  const box = $("guestBox"); box.hidden = false;
+  if (!past.length) { box.innerHTML = `<small>New guest: no earlier bookings with this number.</small>`; return; }
+  const mode = arr => { const c = {}; arr.filter(Boolean).forEach(v => c[v] = (c[v]||0) + 1); const top = Object.entries(c).sort((x,y)=>y[1]-x[1])[0]; return top ? top[0] : ""; };
+  const done = past.filter(r=>["completed","seated"].includes(r.status)), ns = past.filter(r=>r.status==="noshow").length, cx = past.filter(r=>r.status==="cancelled").length;
+  const sorted = past.slice().sort((x,y)=>(y.date+y.time).localeCompare(x.date+x.time)), latest = sorted[0];
+  const last = done.map(r=>r.date).sort().pop(), notes = mode(past.map(r=>r.notes)), server = mode(done.map(r=>r.server)), party = mode(past.map(r=>r.party));
+  const hk = (sorted.find(r=>r.hookah) || {}).hookah || "";
+  const bits = [last ? `Last visit ${new Date(last+"T00:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}` : "", party ? `usually ${party} guests` : "", server ? `usually served by ${esc(server)}` : "", notes ? `notes: ${esc(notes)}` : "", hk ? `hookah: ${esc(hk)}` : ""].filter(Boolean).join(" · ");
+  box.innerHTML = `<b>${esc(latest.name || "Guest")}</b> · ${done.length} visit${done.length===1?"":"s"}${ns ? ` · <span style="color:var(--noshow);font-weight:700">${ns} no-show${ns>1?"s":""}</span>` : ""}${cx ? ` · ${cx} cancelled` : ""}${bits ? `<br><small>${bits}</small>` : ""}
+    <div class="chips" style="margin-top:8px">${$("f_name").value.trim() ? "" : `<button type="button" class="btn sm" data-gfill="name" data-v="${esc(latest.name||"")}">Use name</button>`}${notes && !$("f_notes").value.trim() ? `<button type="button" class="btn sm" data-gfill="notes" data-v="${esc(notes)}">Use notes</button>` : ""}${hk && !$("f_hookah").value.trim() ? `<button type="button" class="btn sm" data-gfill="hookah" data-v="${esc(hk)}">Use hookah</button>` : ""}</div>`;
+}
+$("f_phone").addEventListener("input", () => { clearTimeout(guestT); guestT = setTimeout(lookupGuest, 600); });
+$("guestBox").onclick = e => {
+  const b = e.target.closest("[data-gfill]"); if (!b) return;
+  $({ name:"f_name", notes:"f_notes", hookah:"f_hookah" }[b.dataset.gfill]).value = b.dataset.v; b.remove();
+};
+
+/* ---------- Hookah menu ---------- */
+function fillHookahPick(){
+  $("hkPick").hidden = !hookahMenu.flavors.length;
+  $("hk_flavor").innerHTML = `<option value="">Flavor…</option>` + hookahMenu.flavors.map(x=>`<option>${esc(x)}</option>`).join("");
+  $("hk_size").innerHTML = `<option value="">Any size</option>` + hookahMenu.sizes.map(x=>`<option>${esc(x)}</option>`).join("");
+}
+$("hk_add").onclick = () => {
+  const f = $("hk_flavor").value; if (!f) return;
+  const q = Math.max(1, Number($("hk_qty").value) || 1), sz = $("hk_size").value, item = `${q} × ${f}${sz ? ` (${sz})` : ""}`, cur = $("f_hookah").value.trim();
+  $("f_hookah").value = cur ? cur + "; " + item : item; $("hk_qty").value = 1;
+};
+function renderHookahMgr(){
+  const li = (arr, k) => arr.length ? arr.map((x,i)=>`<li><span>${esc(x)}</span><button class="btn sm danger" data-hkdel="${k}:${i}">Remove</button></li>`).join("") : `<li><small>None yet.</small></li>`;
+  $("hkFlavors").innerHTML = li(hookahMenu.flavors, "f"); $("hkSizes").innerHTML = li(hookahMenu.sizes, "s");
+}
+async function saveHookah(next){
+  const prev = hookahMenu; hookahMenu = next; renderHookahMgr(); fillHookahPick();
+  try { await wSet(doc(db,"tables","_hookah"), { kind:"settings", flavors:next.flavors, sizes:next.sizes }, { merge:true }); }
+  catch { hookahMenu = prev; renderHookahMgr(); fillHookahPick(); toast("Couldn't save the hookah menu. Try again."); }
+}
+const addHk = (key, inp) => {
+  const v = $(inp).value.trim(); $(inp).value = ""; if (!v) return;
+  if (!hookahMenu[key].some(x=>x.toLowerCase()===v.toLowerCase())) saveHookah({ ...hookahMenu, [key]:[...hookahMenu[key], v] });
+};
+$("hookahBtn").onclick = () => { renderHookahMgr(); $("hookahDlg").showModal(); };
+$("hookahClose").onclick = () => $("hookahDlg").close();
+$("hkAddFlavor").onclick = () => addHk("flavors", "hkNewFlavor");
+$("hkAddSize").onclick = () => addHk("sizes", "hkNewSize");
+$("hkNewFlavor").addEventListener("keydown", e => { if (e.key==="Enter") addHk("flavors", "hkNewFlavor"); });
+$("hkNewSize").addEventListener("keydown", e => { if (e.key==="Enter") addHk("sizes", "hkNewSize"); });
+$("hookahDlg").addEventListener("click", e => {
+  const d = e.target.dataset.hkdel; if (!d) return;
+  const k = d.split(":"), key = k[0]==="f" ? "flavors" : "sizes";
+  saveHookah({ ...hookahMenu, [key]: hookahMenu[key].filter((_,j)=>j!==Number(k[1])) });
+});
+
+/* ---------- Offline and sync indicator ---------- */
+function setNet(){
+  const el = $("net"), off = !navigator.onLine;
+  const st = off ? ["off","Offline · will sync later"] : netPending ? ["sync","Syncing…"] : netCache ? ["sync","Connecting…"] : ["ok","Synced"];
+  el.className = "net " + st[0]; el.textContent = st[1];
+}
+addEventListener("online", () => { setNet(); toast("Back online. Syncing…"); });
+addEventListener("offline", () => { setNet(); toast("You're offline. Changes are saved on this device and will sync when you're back."); });
 
 /* Hookah tab */
 $("tabHk").onclick = () => { tab="hk"; render(); };
@@ -1415,14 +1563,14 @@ const renderNotes = () => {
 };
 const addNote = async () => {
   const t = $("noteIn").value.trim(); if (!t) return;
-  try { await addDoc(notesCol, { text:t, by:me.name, at:Date.now(), done:false }); $("noteIn").value = ""; }
+  try { await wAdd(notesCol, { text:t, by:me.name, at:Date.now(), done:false }); $("noteIn").value = ""; }
   catch { toast("Couldn't add the note. Try again."); }
 };
 $("noteAdd").onclick = addNote;
 $("noteIn").addEventListener("keydown", e => { if (e.key==="Enter") addNote(); });
 $("noteList").onclick = async e => {
   const id = e.target.dataset.done; if (!id) return;
-  try { await updateDoc(doc(db,"notes",id), { done:true, doneBy:me.name, doneAt:Date.now() }); } catch { toast("Couldn't update. Try again."); }
+  try { await wUpd(doc(db,"notes",id), { done:true, doneBy:me.name, doneAt:Date.now() }); } catch { toast("Couldn't update. Try again."); }
 };
 
 /* Blocked tables */
@@ -1433,13 +1581,13 @@ $("blockForm").addEventListener("submit", async e => {
   const from = $("b_from").value, to = $("b_to").value;
   if ((from && !to) || (!from && to)) { $("bMsg").textContent = "Set both From and To, or leave both empty to block all day."; return; }
   try {
-    await addDoc(blocksCol, { date:$("b_date").value, table:$("b_table").value.trim().toUpperCase(), from, to, reason:$("b_reason").value.trim(), by:me.name });
+    await wAdd(blocksCol, { date:$("b_date").value, table:$("b_table").value.trim().toUpperCase(), from, to, reason:$("b_reason").value.trim(), by:me.name });
     $("blockForm").reset(); $("blockDlg").close(); toast("Table blocked");
   } catch { $("bMsg").textContent = "Couldn't block the table. Try again."; }
 });
 $("blockBar").onclick = async e => {
   const id = e.target.dataset.unblock; if (!id) return;
-  try { await deleteDoc(doc(db,"blocks",id)); toast("Table unblocked"); } catch { toast("Couldn't unblock. Try again."); }
+  try { await wDel(doc(db,"blocks",id)); toast("Table unblocked"); } catch { toast("Couldn't unblock. Try again."); }
 };
 
 /* Trash */
@@ -1452,7 +1600,7 @@ $("trashClose").onclick = () => $("trashDlg").close();
 $("trashList").onclick = e => { const id = e.target.dataset.restore; if (id) restore(id); };
 $("emptyTrash").onclick = async () => {
   if (!confirm(`Permanently delete ${trash.length} reservation(s)? This can't be undone.`)) return;
-  try { for (const r of trash) await deleteDoc(doc(db,"reservations",r.id)); toast("Trash emptied"); } catch { toast("Couldn't empty the trash. Try again."); }
+  try { for (const r of trash) await wDel(doc(db,"reservations",r.id)); toast("Trash emptied"); } catch { toast("Couldn't empty the trash. Try again."); }
 };
 
 /* Alerts settings */
@@ -1487,6 +1635,7 @@ function toast(t, act){
   if (act) { const b = document.createElement("button"); b.className = "btn sm"; b.textContent = act.label; b.style.marginLeft = "8px"; b.onclick = () => { act.fn(); el.hidden = true; }; el.appendChild(b); }
   el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(()=>el.hidden = true, act ? 8000 : 2600);
 }
+setNet();
 setInterval(()=>{ if (me && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('select,input,textarea')) render(); }, 30000);
 render();
 </script>
