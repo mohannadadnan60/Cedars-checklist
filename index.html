@@ -202,6 +202,15 @@ dialog{max-height:92dvh;overflow:auto}
 .net.off{background:color-mix(in srgb,var(--reserved) 28%,var(--card));border-color:var(--reserved)}
 .ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-130%);background:var(--brand);color:var(--on);padding:7px 14px;border-radius:999px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}
 .mapview{-webkit-touch-callout:none}
+.dots{display:flex;justify-content:center;gap:16px;margin:14px 0 6px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);display:block}
+.dots i.on{background:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:320px;margin:14px auto}
+.pad .btn{font-size:1.7rem;font-weight:700;min-height:68px;border-radius:16px}
+.pad .btn[data-k=clear],.pad .btn[data-k=back]{font-size:1rem}
+.shake{animation:shake .35s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -230,16 +239,15 @@ dialog{max-height:92dvh;overflow:auto}
 <!-- Sign in -->
 <section id="login" class="login" hidden>
   <h1>Reservation checklist</h1>
-  <div id="pickStep">
-    <p class="sum">Tap your name</p>
-    <div class="picks" id="staffPick"></div>
+  <p class="sum" style="text-align:center;margin-top:6px">Enter your PIN</p>
+  <div class="dots" id="dots" role="img" aria-label="PIN digits entered"></div>
+  <div class="pad" id="pad">
+    <button type="button" class="btn" data-k="1">1</button><button type="button" class="btn" data-k="2">2</button><button type="button" class="btn" data-k="3">3</button>
+    <button type="button" class="btn" data-k="4">4</button><button type="button" class="btn" data-k="5">5</button><button type="button" class="btn" data-k="6">6</button>
+    <button type="button" class="btn" data-k="7">7</button><button type="button" class="btn" data-k="8">8</button><button type="button" class="btn" data-k="9">9</button>
+    <button type="button" class="btn" data-k="clear" aria-label="Clear PIN">Clear</button><button type="button" class="btn" data-k="0">0</button><button type="button" class="btn" data-k="back" aria-label="Delete last digit">⌫</button>
   </div>
-  <div id="pinStep" hidden>
-    <p class="sum" id="pinFor"></p>
-    <input class="pin" id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="4 digit PIN">
-    <button class="btn sm" id="backBtn" type="button" style="margin-top:10px">Not you? Change name</button>
-  </div>
-  <p class="msg" id="loginMsg" role="alert"></p>
+  <p class="msg" id="loginMsg" role="alert" style="text-align:center"></p>
 </section>
 
 <!-- App -->
@@ -314,6 +322,7 @@ dialog{max-height:92dvh;overflow:auto}
     </div>
     <label>Hookah prep <input id="f_hookah" maxlength="200" placeholder="e.g. 2 hookahs, double apple and mint"></label>
     <div id="hkPick" class="party" hidden>
+      <p id="hkOutNote" class="sum" style="margin:0 0 6px;color:var(--noshow)"></p>
       <div class="g2"><select id="hk_flavor" aria-label="Flavor"></select><select id="hk_size" aria-label="Size"></select></div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="hk_qty" type="number" min="1" max="20" value="1" inputmode="numeric" aria-label="How many" style="width:5.5rem"><button type="button" class="btn sm primary" id="hk_add">Add to hookah prep</button></div>
     </div>
@@ -367,6 +376,14 @@ dialog{max-height:92dvh;overflow:auto}
     <div class="actions"><button class="btn" id="decorClose">Close</button></div>
   </div>
 </dialog>
+<dialog id="stockDlg">
+  <div style="padding:18px;display:grid;gap:12px">
+    <h2 style="font:700 1.3rem var(--serif);margin:0">Flavor stock</h2>
+    <p class="sum" style="margin:0">Flavors marked out are hidden from the hookah picker until they are back in stock.</p>
+    <ul class="slist" id="stockList"></ul>
+    <div class="actions"><button class="btn primary" id="stockClose">Done</button></div>
+  </div>
+</dialog>
 <dialog id="hookahDlg">
   <div style="padding:18px;display:grid;gap:12px">
     <h2 style="font:700 1.3rem var(--serif);margin:0">Hookah menu</h2>
@@ -376,6 +393,8 @@ dialog{max-height:92dvh;overflow:auto}
     <p class="sum" style="margin:0">Sizes</p>
     <ul class="slist" id="hkSizes"></ul>
     <div class="noteadd"><input id="hkNewSize" maxlength="30" placeholder="Add a size (Regular, Large)" autocomplete="off" aria-label="New size"><button class="btn sm primary" id="hkAddSize">Add</button></div>
+    <p class="sum" style="margin:0">Coal change reminder (minutes)</p>
+    <div class="noteadd"><input id="hkCoal" type="number" min="5" max="90" inputmode="numeric" aria-label="Minutes between coal changes"><button class="btn sm primary" id="hkCoalSave">Save</button></div>
     <div class="actions"><button class="btn primary" id="hookahClose">Done</button></div>
   </div>
 </dialog>
@@ -410,6 +429,7 @@ dialog{max-height:92dvh;overflow:auto}
     <button class="btn" id="alertBtn">Alerts (sound and vibration)</button>
     <button class="btn" id="trashBtn">Trash (restore deleted)</button>
     <button class="btn" id="installBtn">Install on home screen</button>
+    <button class="btn" id="stockBtn">Flavor stock (mark out)</button>
     <button class="btn" id="hookahBtn" hidden>Hookah menu</button>
     <button class="btn" id="tablesBtn" hidden>Tables and seats</button>
     <button class="btn" id="blockBtn" hidden>Block a table</button>
@@ -517,7 +537,7 @@ const LATE_MIN = 15, LONG_MIN = 90;
 const NEXT = { reserved:["arrived","Arrived"], arrived:["seated","Seat"], seated:["completed","Complete"] };
 const store = { get:k=>{ try { return localStorage.getItem(k); } catch { return null; } }, set:(k,v)=>{ try { localStorage.setItem(k,v); } catch {} } };
 let sndOn = store.get("snd") !== "0", vibOn = store.get("vib") !== "0", actx;
-const seen = { late:new Set(), wl:new Set(), hk:new Set() }, loaded = { res:false, wl:false };
+const seen = { late:new Set(), wl:new Set(), hk:new Set(), coal:new Set() }, loaded = { res:false, wl:false };
 let primed = false;
 const THEMES = [
   { id:"auto", name:"Auto (matches your phone)", c:["#EEF3F1","#FFFFFF","#0F766E","#E9B44C"] },
@@ -591,22 +611,36 @@ function checkAlerts(late){
   const items = [
     ...late.map(r=>["late", r.id, `${r.name} is ${dur(lateBy(r)*60000)} late (table ${r.table})`]),
     ...wl.filter(w=>w.status==="waiting" && w.date===today && w.by!==me.name).map(w=>["wl", w.id, `New on waitlist: ${w.name} (${w.party})`]),
-    ...all.filter(r=>r.hookah && !r.hookahDone && r.date===today && r.history?.slice(-1)[0]?.by!==me.name).map(r=>["hk", r.id, `Hookah prep: ${r.hookah} (table ${r.table})`])
+    ...all.filter(r=>r.hookah && !r.hookahDone && r.date===today && r.history?.slice(-1)[0]?.by!==me.name).map(r=>["hk", r.id, `Hookah prep: ${r.hookah} (table ${r.table})`]),
+    ...all.filter(r=>activeSession(r) && coalLeft(r) <= 0).map(r=>["coal", `${r.id}:${r.hookahCoal || r.hookahStart}`, `Table ${r.table}: time to change coals`])
   ];
   for (const [k,id,msg] of items) if (!seen[k].has(id)) { seen[k].add(id); fresh.push(msg); }
   if (primed && fresh.length) ping(fresh[0] + (fresh.length>1 ? ` (+${fresh.length-1} more)` : ""));
   primed = true;
 }
-const hkHtml = day => {
-  const items = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)).sort((a,b)=>(+!!a.hookahDone)-(+!!b.hookahDone) || a.time.localeCompare(b.time));
-  return items.length ? items.map(r=>`<li class="res" data-s="${r.hookahDone?"completed":"reserved"}" data-id="${r.id}">
+const coalMin = () => Number(hookahMenu.coalMin) || 25;
+const coalLeft = r => { const base = r.hookahCoal || r.hookahStart; return base ? Math.round((base + coalMin()*60000 - Date.now())/60000) : null; };
+const activeSession = r => r.hookahStart && !r.hookahEnd && !["completed","cancelled","noshow"].includes(r.status);
+const outIn = txt => stockOut.filter(f => String(txt||"").toLowerCase().includes(f.toLowerCase()));
+function sessionHtml(r){
+  if (!r.hookahDone) return "";
+  if (!r.hookahStart) return `<button class="btn sm primary" data-act="hkstart">Serve and start timer</button>`;
+  if (r.hookahEnd) return `<span class="badge">Session ended · ${dur(r.hookahEnd - r.hookahStart)}</span>`;
+  const left = coalLeft(r);
+  return `<span class="badge ${left<=0?"late":"ok"}">Session ${dur(Date.now()-r.hookahStart)} · ${left>0 ? `coals in ${left} min` : `coals overdue ${-left} min`}</span><button class="btn sm ${left<=0?"primary":""}" data-act="hkcoal">Coals changed</button><button class="btn sm" data-act="hkend">End</button>`;
+}
+function hkHtml(day){
+  const rank = r => activeSession(r) && coalLeft(r) <= 0 ? 0 : !r.hookahDone ? 1 : !r.hookahStart ? 2 : !r.hookahEnd ? 3 : 4;
+  const items = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)).sort((a,b)=>rank(a)-rank(b) || a.time.localeCompare(b.time));
+  const head = hookahMenu.flavors.length ? `<li class="mapwrap"><button class="btn sm" data-hkstock>Flavor stock${stockOut.length ? ` (${stockOut.length} out)` : ""}</button></li>` : "";
+  return head + (items.length ? items.map(r=>`<li class="res" data-s="${r.hookahDone?"completed":"reserved"}" data-id="${r.id}">
     <span class="time">${fmtTime(r.time)}</span>
     <span class="nm">Table ${esc(r.table)} · ${esc(r.name)}</span>
     <span class="tbl">${esc(r.party)} guests</span>
-    <span class="meta" style="color:var(--ink);font-weight:600">${esc(r.hookah)}</span>
-    <div class="row2"><label class="badge hk ${r.hookahDone?"ok":"pend"}"><input type="checkbox" data-act="hk" ${r.hookahDone?"checked":""}> ${r.hookahDone?"Prepared":"Mark prepared"}</label><span class="spacer"></span><span class="sum" style="margin:0">Server: ${esc(r.server||"Unassigned")}</span></div></li>`).join("")
-    : `<li class="empty">No hookah prep for this day.</li>`;
-};
+    <span class="meta" style="color:var(--ink);font-weight:600">${esc(r.hookah)}${outIn(r.hookah).length ? ` <span class="badge late">Out: ${esc(outIn(r.hookah).join(", "))}</span>` : ""}</span>
+    <div class="row2"><label class="badge hk ${r.hookahDone?"ok":"pend"}"><input type="checkbox" data-act="hk" ${r.hookahDone?"checked":""}> ${r.hookahDone?"Prepared":"Mark prepared"}</label>${sessionHtml(r)}<span class="spacer"></span><span class="sum" style="margin:0">Server: ${esc(r.server||"Unassigned")}</span></div></li>`).join("")
+    : `<li class="empty">No hookah prep for this day.</li>`);
+}
 const FIELDS = { date:"date", time:"time", table:"table", party:"party size", name:"name", phone:"phone", server:"server", status:"status", notes:"notes", hookah:"hookah prep" };
 const hist = t => ({ by: me?.name || "?", at: Date.now(), t });
 const dur = ms => { const m = Math.max(0,Math.round(ms/60000)); return m<60 ? `${m} min` : `${Math.floor(m/60)}h ${m%60}m`; };
@@ -618,6 +652,7 @@ const badges = r => {
   if (r.status==="seated" && r.seatedAt){ const ms=Date.now()-r.seatedAt; b.push(`<span class="badge ${ms>LONG_MIN*60000?"late":"ok"}">Seated ${dur(ms)}</span>`); }
   if (r.status==="completed" && r.seatedAt && r.doneAt) b.push(`<span class="badge">Stayed ${dur(r.doneAt-r.seatedAt)}</span>`);
   if (r.hookah) b.push(`<label class="badge hk ${r.hookahDone?"ok":"pend"}"><input type="checkbox" data-act="hk" ${r.hookahDone?"checked":""}> Hookah prep: ${esc(r.hookah)}${r.hookahDone?" (done)":""}</label>`);
+  if (activeSession(r)) { const left = coalLeft(r); b.push(`<span class="badge ${left<=0?"late":"ok"}">Coals ${left>0 ? `in ${left}m` : `overdue ${-left}m`}</span>`); }
   return b.length ? `<div class="badges">${b.join("")}</div>` : "";
 };
 const wlHtml = items => items.length ? items.map((w,i)=>{
@@ -636,29 +671,67 @@ const ack = p => new Promise((res, rej) => {
   p.then(v => { clearTimeout(t); if (!late) res(v); }, err => { clearTimeout(t); if (late) toast("A change couldn't be saved. Check your connection and sign-in."); else rej(err); });
 });
 const wUpd = (...a) => ack(updateDoc(...a)), wAdd = (...a) => ack(addDoc(...a)), wDel = (...a) => ack(deleteDoc(...a)), wSet = (...a) => ack(setDoc(...a));
-let hookahMenu = { flavors:[], sizes:[] }, netPending = false, netCache = false;
+let hookahMenu = { flavors:[], sizes:[], coalMin:25 }, stockOut = [], netPending = false, netCache = false;
 let weekStart = mondayOf(new Date());
 let selected = iso(new Date());
 let all = [];           // reservations in the visible week
 let unsub = null;
 let editingId = null, tab = "map", tabTouched = false, tablesSeen = false, wl = [], wlFrom = null, blocks = [], notes = [], trash = [], tables = [], briefed = false;
 
-/* ---------- Staff + PIN sign-in ---------- */
-const PIN_SUFFIX = "-rsv"; // Firebase needs 6+ characters, so the 4 digit PIN gets a fixed tail
-let staffList = [], me = null, mine = false, picked = null, idleT;
+/* ---------- PIN pad sign-in (no names are shown) ---------- */
+const PIN_SUFFIX = "-rsv", LEGACY_LOGIN = "manager@staff.local"; // Firebase needs 6+ characters, so the PIN gets a fixed tail
+let staffList = [], me = null, mine = false, idleT, pinBuf = "", signing = false;
+/* The login email is derived from the PIN, so the app never needs a public list of names */
+async function pinEmail(pin){
+  if (!(window.crypto && crypto.subtle)) throw { code:"no-crypto" };
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("cedars-pin-v1:" + pin));
+  return "pin" + [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,24) + "@staff.local";
+}
+const drawDots = () => { $("dots").innerHTML = Array.from({ length:4 }, (_,i)=>`<i class="${i<pinBuf.length?"on":""}"></i>`).join(""); };
+function resetPad(){ pinBuf = ""; drawDots(); }
+function authMessage(err){
+  const c = (err && err.code) || "";
+  return c === "no-crypto" ? "Open this app from its https link (your GitHub Pages address) to sign in." :
+    c === "auth/too-many-requests" ? "Too many wrong PINs. Wait a few minutes and try again." :
+    c === "auth/network-request-failed" ? "No internet connection. Check your signal and try again." :
+    c.includes("api-key") ? "Firebase key problem. The apiKey in index.html is not valid (" + c + ")." :
+    c === "auth/operation-not-allowed" ? "Email/Password sign-in is turned off in Firebase Authentication." :
+    ["auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-login-credentials"].includes(c) ? "Wrong PIN. Try again." :
+    "Couldn't sign in (" + (c || "unknown error") + ").";
+}
+async function submitPin(){
+  if (signing) return; signing = true;
+  const pin = pinBuf; let lastErr = null, ok = false;
+  try {
+    for (const email of [await pinEmail(pin), LEGACY_LOGIN]) {
+      try { await signInWithEmailAndPassword(auth, email, pin + PIN_SUFFIX); ok = true; break; }
+      catch (err) { lastErr = err; if (!["auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-login-credentials"].includes(err.code)) break; }
+    }
+  } catch (err) { lastErr = err; }
+  signing = false;
+  if (ok) return;
+  console.error("Sign-in failed:", lastErr && lastErr.code, lastErr && lastErr.message);
+  $("loginMsg").textContent = authMessage(lastErr); resetPad();
+  $("dots").classList.remove("shake"); void $("dots").offsetWidth; $("dots").classList.add("shake");
+}
+function pressKey(k){
+  if (signing) return;
+  if (k==="back") pinBuf = pinBuf.slice(0,-1); else if (k==="clear") pinBuf = ""; else if (pinBuf.length < 4) pinBuf += k;
+  $("loginMsg").textContent = ""; drawDots();
+  if (pinBuf.length === 4) submitPin();
+}
+$("pad").onclick = e => { const b = e.target.closest("[data-k]"); if (b) pressKey(b.dataset.k); };
+document.addEventListener("keydown", e => { if ($("login").hidden) return; if (/^\d$/.test(e.key)) pressKey(e.key); else if (e.key === "Backspace") pressKey("back"); });
+drawDots();
 
 if (firebaseConfig.apiKey.startsWith("YOUR_")) {
   $("boot").textContent = "Firebase isn't connected yet. Paste your Firebase config into index.html (README step 1).";
 } else {
-  onSnapshot(collection(db,"staff"), snap => {
-    staffList = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));
-    renderStaff(); render();
-  }, () => {});
   onAuthStateChanged(auth, async user => {
     $("boot").hidden = true;
     if (!user) {
-      me = null; all = []; wl = []; blocks = []; notes = []; trash = []; tables = []; decor = []; briefed = false; if (unsub) { unsub(); unsub = null; }
-      clearTimeout(idleT); $("app").hidden = true; $("login").hidden = false; showPick(); return;
+      me = null; all = []; wl = []; blocks = []; notes = []; trash = []; tables = []; decor = []; staffList = []; stockOut = []; briefed = false; if (unsub) { unsub(); unsub = null; }
+      clearTimeout(idleT); $("app").hidden = true; $("login").hidden = false; resetPad(); return;
     }
     try {
       const s = await getDoc(doc(db,"staff",user.uid));
@@ -670,43 +743,15 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
     $("who").textContent = `Signed in as ${me.name}`;
     $("staffBtn").hidden = $("expBtn").hidden = $("blockBtn").hidden = $("tablesBtn").hidden = $("hookahBtn").hidden = me.role !== "manager";
     setNet();
-    $("login").hidden = true; $("app").hidden = false; $("loginMsg").textContent = "";
+    $("login").hidden = true; $("app").hidden = false; $("loginMsg").textContent = ""; resetPad();
     tab = "map"; tabTouched = false; tablesSeen = false;
     subscribe(); render(); bump();
   });
 }
 
 function renderStaff(){
-  $("staffPick").innerHTML = staffList.length
-    ? staffList.map(s=>`<button class="btn" data-id="${s.id}">${esc(s.name)}</button>`).join("")
-    : `<p class="sum">No staff yet. Add the first manager (README step 4).</p>`;
-  $("slist").innerHTML = staffList.map(s=>`<li><span>${esc(s.name)} <small>${s.role==="manager"?"Manager":"Server"}</small></span>${me&&s.id!==me.id?`<span style="display:flex;gap:6px"><button class="btn sm" data-reset="${s.id}">Reset PIN</button><button class="btn sm danger" data-del="${s.id}">Remove</button></span>`:""}</li>`).join("");
+  $("slist").innerHTML = staffList.map(s=>`<li><span>${esc(s.name)} <small>${s.role==="manager"?"Manager":"Server"}</small>${s.pinLogin ? "" : ` <small style="color:var(--noshow)">needs a PIN reset</small>`}</span><span style="display:flex;gap:6px"><button class="btn sm" data-reset="${s.id}">Reset PIN</button>${me&&s.id!==me.id?`<button class="btn sm danger" data-del="${s.id}">Remove</button>`:""}</span></li>`).join("");
 }
-function showPick(){ picked = null; $("pickStep").hidden = false; $("pinStep").hidden = true; $("pin").value = ""; }
-$("staffPick").onclick = e => {
-  const b = e.target.closest("button[data-id]"); if (!b) return;
-  picked = staffList.find(s=>s.id===b.dataset.id);
-  $("loginMsg").textContent = ""; $("pinFor").textContent = `Enter PIN for ${picked.name}`;
-  $("pickStep").hidden = true; $("pinStep").hidden = false; $("pin").value = ""; $("pin").focus();
-};
-$("backBtn").onclick = () => { $("loginMsg").textContent = ""; showPick(); };
-$("pin").addEventListener("input", async () => {
-  const el = $("pin"); el.value = el.value.replace(/\D/g,"");
-  if (el.value.length !== 4 || !picked) return;
-  try { await signInWithEmailAndPassword(auth, picked.login, el.value + PIN_SUFFIX); }
-  catch (err) {
-    console.error("Sign-in failed:", err.code, err.message);
-    const c = err.code || "";
-    $("loginMsg").textContent =
-      c === "auth/too-many-requests" ? "Too many wrong PINs. Wait a few minutes and try again." :
-      c === "auth/network-request-failed" ? "No internet connection. Check your signal and try again." :
-      c.includes("api-key") ? "Firebase key problem. The apiKey in index.html is not valid (" + c + ")." :
-      c === "auth/operation-not-allowed" ? "Email/Password sign-in is turned off in Firebase Authentication." :
-      ["auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-login-credentials"].includes(c) ? "Wrong PIN. Try again." :
-      "Couldn't sign in (" + (c || "unknown error") + ").";
-    el.value = "";
-  }
-});
 $("outBtn").onclick = () => signOut(auth);
 
 // Lock after 5 idle minutes so a shared tablet never stays open
@@ -719,12 +764,18 @@ $("mineBtn").onclick = () => { mine = !mine; $("mineBtn").setAttribute("aria-pre
 $("staffBtn").onclick = () => { renderStaff(); $("sMsg").textContent = ""; $("staffDlg").showModal(); };
 $("sClose").onclick = () => $("staffDlg").close();
 async function makeAccount(name, role, pin){
-  const login = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}@staff.local`;
-  const sec = initializeApp(firebaseConfig, "admin" + Date.now());
+  const login = await pinEmail(pin), sec = initializeApp(firebaseConfig, "admin" + Date.now());
   try {
-    const a = getAuth(sec);
-    const cred = await createUserWithEmailAndPassword(a, login, pin + PIN_SUFFIX);
-    await wSet(doc(db,"staff",cred.user.uid), { name, role, login });
+    const a = getAuth(sec); let uid;
+    try { uid = (await createUserWithEmailAndPassword(a, login, pin + PIN_SUFFIX)).user.uid; }
+    catch (err) {
+      if (err.code !== "auth/email-already-in-use") throw err;
+      /* The PIN's login already exists: reuse it only if nobody on the staff list owns it (left over from someone removed) */
+      let cred; try { cred = await signInWithEmailAndPassword(a, login, pin + PIN_SUFFIX); } catch { throw { code:"pin-in-use" }; }
+      if ((await getDoc(doc(db,"staff",cred.user.uid))).exists()) throw { code:"pin-in-use" };
+      uid = cred.user.uid;
+    }
+    await wSet(doc(db,"staff",uid), { name, role, login, pinLogin:true });
     await signOut(a);
   } finally { deleteApp(sec); }
 }
@@ -735,7 +786,7 @@ $("addStaff").addEventListener("submit", async e => {
   if (!/^\d{4}$/.test(pin)) return sayStaff("PIN must be exactly 4 digits.");
   if (staffList.some(s=>s.name.toLowerCase()===name.toLowerCase())) return sayStaff("That name is already on the list.");
   try { await makeAccount(name, role, pin); $("addStaff").reset(); sayStaff(`${name} added.`, true); }
-  catch { sayStaff("Couldn't add this person. Check your connection and that Email/Password sign-in is on."); }
+  catch (err) { sayStaff(err.code==="pin-in-use" ? "That PIN is already used by someone else. Choose a different PIN." : "Couldn't add this person. Check your connection and that Email/Password sign-in is on."); }
 });
 $("slist").onclick = async e => {
   const del = e.target.dataset.del, rs = e.target.dataset.reset, id = del || rs; if (!id) return;
@@ -747,8 +798,12 @@ $("slist").onclick = async e => {
   }
   const pin = prompt(`New 4 digit PIN for ${s.name}:`); if (pin === null) return;
   if (!/^\d{4}$/.test(pin)) return sayStaff("PIN must be exactly 4 digits.");
-  try { await makeAccount(s.name, s.role, pin); await wDel(doc(db,"staff",id)); sayStaff(`${s.name}'s PIN was reset. They sign in again with the new PIN.`, true); }
-  catch { sayStaff("Couldn't reset the PIN. Check your connection and try again."); }
+  if (id === me.id && !confirm("You'll be signed out and must sign in again with the new PIN. Continue?")) return;
+  try {
+    await makeAccount(s.name, s.role, pin); await wDel(doc(db,"staff",id));
+    if (id === me.id) { await signOut(auth); return; }
+    sayStaff(`${s.name}'s PIN was reset. They sign in again with the new PIN.`, true);
+  } catch (err) { sayStaff(err.code==="pin-in-use" ? "That PIN is already used by someone else. Choose a different PIN." : "Couldn't reset the PIN. Check your connection and try again."); }
 };
 
 /* ---------- Data ---------- */
@@ -770,12 +825,14 @@ function subscribe(){
     tables = docsT.filter(d=>!d.kind).sort((a,b)=>String(a.number).localeCompare(String(b.number),undefined,{numeric:true}));
     decor = docsT.filter(d=>d.kind==="label" || d.kind==="wall");
     layoutLocked = !!docsT.find(d=>d.id==="_layout")?.locked;
-    const hk = docsT.find(d=>d.id==="_hookah"); hookahMenu = { flavors:hk?.flavors || [], sizes:hk?.sizes || [] }; fillHookahPick(); if ($("hookahDlg").open) renderHookahMgr();
+    const hk = docsT.find(d=>d.id==="_hookah"); hookahMenu = { flavors:hk?.flavors || [], sizes:hk?.sizes || [], coalMin:hk?.coalMin || 25 }; fillHookahPick(); if ($("hookahDlg").open) renderHookahMgr();
     $("tableOpts").innerHTML = tables.map(t=>`<option value="${esc(t.number)}" label="${esc(t.seats)} seats${t.zone?" · "+esc(t.zone):""}">`).join("");
     if ($("tablesDlg").open) renderTablesMgr();
     render();
   }, () => {});
-  unsub = () => [u1,u2,u3,u4,u5,u6].forEach(u=>u());
+  const u7 = onSnapshot(doc(db,"notes","_stock"), snap => { stockOut = snap.exists() ? (snap.data().out || []) : []; fillHookahPick(); if ($("stockDlg").open) renderStock(); render(); }, () => {});
+  const u8 = onSnapshot(collection(db,"staff"), snap => { staffList = snap.docs.map(d=>({ id:d.id, ...d.data() })).sort((a,b)=>a.name.localeCompare(b.name)); renderStaff(); render(); }, () => {});
+  unsub = () => [u1,u2,u3,u4,u5,u6,u7,u8].forEach(u=>u());
 }
 
 /* ---------- Render ---------- */
@@ -812,8 +869,9 @@ function render(){
   $("tabRes").setAttribute("aria-pressed", tab==="res"); $("tabWl").setAttribute("aria-pressed", tab==="wl"); $("tabHk").setAttribute("aria-pressed", tab==="hk"); $("tabMap").setAttribute("aria-pressed", tab==="map");
   if (tab==="wl") $("sum").textContent = wlSummary(waiting);
   const hkAll = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)), hkPend = hkAll.filter(r=>!r.hookahDone).length;
-  $("hkCount").textContent = hkPend ? `(${hkPend})` : "";
-  if (tab==="hk") $("sum").textContent = hkAll.length ? `${hkPend} to prepare, ${hkAll.length-hkPend} done` : "";
+  const runs = hkAll.filter(activeSession), coalsDue = runs.filter(r=>coalLeft(r)<=0).length;
+  $("hkCount").textContent = (hkPend + coalsDue) ? `(${hkPend + coalsDue})` : "";
+  if (tab==="hk") $("sum").textContent = hkAll.length ? `${hkPend} to prepare, ${runs.length} running${coalsDue ? `, ${coalsDue} need coals` : ""}` : "";
   const dayBlocks = blocks.filter(b=>b.date===selected);
   $("blockBar").hidden = !dayBlocks.length;
   $("blockBar").innerHTML = dayBlocks.map(b=>`<span class="badge late">Table ${esc(b.table)} blocked${b.from?` ${fmtTime(b.from)}–${fmtTime(b.to||"23:59")}`:" all day"}${b.reason?" · "+esc(b.reason):""}${me?.role==="manager"?` <button class="btn sm" data-unblock="${b.id}" style="padding:1px 8px;min-height:28px">Unblock</button>`:""}</span>`).join("");
@@ -878,6 +936,7 @@ $("list").addEventListener("click", async e => {
   }
   const r = all.find(x=>x.id===li.dataset.id); if (!r) return;
   if (act==="next") return nextStatus(r);
+  if (act==="hkstart" || act==="hkcoal" || act==="hkend") return hookahAction(r, act);
   if (act==="edit") openForm(r);
   if (act==="dup") openForm({ ...r, id:null, status:"reserved", hookahDone:false }, { dup:true });
 });
@@ -1510,9 +1569,11 @@ $("guestBox").onclick = e => {
 
 /* ---------- Hookah menu ---------- */
 function fillHookahPick(){
-  $("hkPick").hidden = !hookahMenu.flavors.length;
-  $("hk_flavor").innerHTML = `<option value="">Flavor…</option>` + hookahMenu.flavors.map(x=>`<option>${esc(x)}</option>`).join("");
+  const f = hookahMenu.flavors, out = stockOut.filter(x=>f.includes(x));
+  $("hkPick").hidden = !f.length;
+  $("hk_flavor").innerHTML = `<option value="">Flavor…</option>` + f.filter(x=>!stockOut.includes(x)).map(x=>`<option>${esc(x)}</option>`).join("");
   $("hk_size").innerHTML = `<option value="">Any size</option>` + hookahMenu.sizes.map(x=>`<option>${esc(x)}</option>`).join("");
+  $("hkOutNote").textContent = out.length ? `Out of stock: ${out.join(", ")}` : "";
 }
 $("hk_add").onclick = () => {
   const f = $("hk_flavor").value; if (!f) return;
@@ -1520,12 +1581,12 @@ $("hk_add").onclick = () => {
   $("f_hookah").value = cur ? cur + "; " + item : item; $("hk_qty").value = 1;
 };
 function renderHookahMgr(){
-  const li = (arr, k) => arr.length ? arr.map((x,i)=>`<li><span>${esc(x)}</span><button class="btn sm danger" data-hkdel="${k}:${i}">Remove</button></li>`).join("") : `<li><small>None yet.</small></li>`;
-  $("hkFlavors").innerHTML = li(hookahMenu.flavors, "f"); $("hkSizes").innerHTML = li(hookahMenu.sizes, "s");
+  const li = (arr, k) => arr.length ? arr.map((x,i)=>`<li><span>${esc(x)}${k==="f" && stockOut.includes(x) ? ` <span class="badge late">Out</span>` : ""}</span><button class="btn sm danger" data-hkdel="${k}:${i}">Remove</button></li>`).join("") : `<li><small>None yet.</small></li>`;
+  $("hkFlavors").innerHTML = li(hookahMenu.flavors, "f"); $("hkSizes").innerHTML = li(hookahMenu.sizes, "s"); $("hkCoal").value = coalMin();
 }
 async function saveHookah(next){
   const prev = hookahMenu; hookahMenu = next; renderHookahMgr(); fillHookahPick();
-  try { await wSet(doc(db,"tables","_hookah"), { kind:"settings", flavors:next.flavors, sizes:next.sizes }, { merge:true }); }
+  try { await wSet(doc(db,"tables","_hookah"), { kind:"settings", flavors:next.flavors, sizes:next.sizes, coalMin:next.coalMin || 25 }, { merge:true }); }
   catch { hookahMenu = prev; renderHookahMgr(); fillHookahPick(); toast("Couldn't save the hookah menu. Try again."); }
 }
 const addHk = (key, inp) => {
@@ -1543,6 +1604,37 @@ $("hookahDlg").addEventListener("click", e => {
   const k = d.split(":"), key = k[0]==="f" ? "flavors" : "sizes";
   saveHookah({ ...hookahMenu, [key]: hookahMenu[key].filter((_,j)=>j!==Number(k[1])) });
 });
+
+/* ---------- Hookah session timer ---------- */
+async function hookahAction(r, act){
+  const now = Date.now();
+  const patch = act==="hkstart" ? { hookahStart:now, hookahCoal:now } : act==="hkcoal" ? { hookahCoal:now } : { hookahEnd:now };
+  const note = act==="hkstart" ? "Hookah served, timer started" : act==="hkcoal" ? "Coals changed" : "Hookah session ended";
+  try { await wUpd(doc(db,"reservations",r.id), { ...patch, updatedAt:serverTimestamp(), history:arrayUnion(hist(note)) }); }
+  catch { toast("Couldn't update. Try again."); }
+}
+$("hkCoalSave").onclick = () => {
+  const v = Math.max(5, Math.min(90, Number($("hkCoal").value) || 25));
+  saveHookah({ ...hookahMenu, coalMin:v }); toast(`Coal reminder set to ${v} minutes`);
+};
+
+/* ---------- Flavor stock (any staff can mark a flavor out) ---------- */
+function renderStock(){
+  $("stockList").innerHTML = hookahMenu.flavors.length
+    ? hookahMenu.flavors.map((f,i)=>{ const out = stockOut.includes(f); return `<li><span>${esc(f)}${out ? ` <span class="badge late">Out</span>` : ""}</span><button class="btn sm ${out?"primary":""}" data-si="${i}">${out ? "Back in stock" : "Mark out"}</button></li>`; }).join("")
+    : `<li><small>No flavors yet. A manager can add them in More, Hookah menu.</small></li>`;
+}
+async function toggleStock(name){
+  const prev = stockOut, next = prev.includes(name) ? prev.filter(x=>x!==name) : [...prev, name];
+  stockOut = next; renderStock(); fillHookahPick(); render();
+  try { await wSet(doc(db,"notes","_stock"), { kind:"stock", out:next }, { merge:true }); }
+  catch { stockOut = prev; renderStock(); fillHookahPick(); render(); toast("Couldn't update stock. Try again."); }
+}
+const openStock = () => { renderStock(); $("stockDlg").showModal(); };
+$("stockBtn").onclick = openStock;
+$("stockClose").onclick = () => $("stockDlg").close();
+$("stockList").onclick = e => { const b = e.target.closest("[data-si]"); if (b) toggleStock(hookahMenu.flavors[Number(b.dataset.si)]); };
+$("list").addEventListener("click", e => { if (e.target.closest("[data-hkstock]")) openStock(); });
 
 /* ---------- Offline and sync indicator ---------- */
 function setNet(){
