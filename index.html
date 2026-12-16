@@ -211,6 +211,19 @@ dialog{max-height:92dvh;overflow:auto}
 .shake{animation:shake .35s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 @media (prefers-reduced-motion:reduce){.shake{animation:none}}
+.sup{list-style:none;display:grid;grid-template-columns:76px 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--seated);border-radius:12px;padding:10px}
+.sup[data-st=out]{border-left-color:var(--noshow)}
+.sup[data-st=low]{border-left-color:var(--reserved)}
+.sup img,.sup .nophoto{width:76px;height:76px;border-radius:10px;object-fit:cover;background:var(--bg)}
+.sup .nophoto{display:grid;place-items:center;font:700 1.6rem var(--serif);color:var(--muted)}
+.supinfo{display:grid;gap:2px;min-width:0}
+.supinfo b{overflow:hidden;text-overflow:ellipsis}
+.supq{font-weight:700}
+.supq.out{color:var(--noshow)}
+.supq.low{color:var(--reserved)}
+.supctl{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.supphoto{display:grid;place-items:center;background:var(--bg);border-radius:12px;min-height:110px;overflow:hidden;color:var(--muted)}
+.supphoto img{max-width:100%;max-height:180px;display:block}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -285,6 +298,7 @@ dialog{max-height:92dvh;overflow:auto}
     <button class="btn" id="tabRes" aria-pressed="false">Reservations</button>
     <button class="btn" id="tabWl" aria-pressed="false">Waitlist <span id="wlCount"></span></button>
     <button class="btn" id="tabHk" aria-pressed="false">Hookah <span id="hkCount"></span></button>
+    <button class="btn" id="tabSup" aria-pressed="false" hidden>Supplies <span id="supCount"></span></button>
   </div>
   <p class="alert" id="lateBar" hidden role="status"></p>
   <div class="blockbar" id="blockBar" hidden></div>
@@ -375,6 +389,19 @@ dialog{max-height:92dvh;overflow:auto}
     <div id="decorBody"></div>
     <div class="actions"><button class="btn" id="decorClose">Close</button></div>
   </div>
+</dialog>
+<dialog id="supDlg">
+  <form id="supForm" method="dialog">
+    <h2 id="supTitle">Add item</h2>
+    <div class="supphoto"><img id="supImg" alt="" hidden><span id="supNoImg">No photo yet</span></div>
+    <div class="chips"><label class="btn sm" style="cursor:pointer">Take or choose photo<input id="supFile" type="file" accept="image/*" hidden></label><button type="button" class="btn sm" id="supNoPhoto">Remove photo</button></div>
+    <label>Item name <input id="sp_name" required maxlength="40" placeholder="Coffee cups" autocapitalize="words" autocomplete="off"></label>
+    <div class="g2"><label>Size <input id="sp_size" maxlength="30" placeholder="12 oz" autocomplete="off"></label><label>Unit <input id="sp_unit" maxlength="12" placeholder="pcs, boxes" autocomplete="off"></label></div>
+    <div class="g2"><label>Quantity left <input id="sp_qty" type="number" min="0" required inputmode="numeric"></label><label>Low at (optional) <input id="sp_low" type="number" min="0" inputmode="numeric" placeholder="e.g. 20"></label></div>
+    <label>Where to order or note <input id="sp_note" maxlength="80" placeholder="Supplier, order code" autocomplete="off"></label>
+    <p class="msg" id="supMsg" role="alert"></p>
+    <div class="actions"><button type="button" class="btn danger" id="supDel" hidden>Delete</button><span class="spacer"></span><button type="button" class="btn" id="supCancel">Cancel</button><button type="submit" class="btn primary">Save item</button></div>
+  </form>
 </dialog>
 <dialog id="stockDlg">
   <div style="padding:18px;display:grid;gap:12px">
@@ -573,7 +600,10 @@ function briefHtml(){
   const mine = me?.role==="server" ? live.filter(r=>r.server===me.name) : [];
   const li = r => `<li>${fmtTime(r.time)} · Table ${esc(r.table)} · ${esc(r.name)} (${esc(r.party)})</li>`;
   const sec = (t, items) => items.length ? `<div class="bsec"><h3>${t}</h3><ul>${items.join("")}</ul></div>` : "";
+  const sOut = me?.role==="manager" ? supplies.filter(i=>supState(i)==="out") : [], sLow = me?.role==="manager" ? supplies.filter(i=>supState(i)==="low") : [];
   return `<div class="stats"><div class="stat"><b>${live.length}</b><span>Reservations</span></div><div class="stat"><b>${guests}</b><span>Guests</span></div><div class="stat"><b>${hk.length}</b><span>Hookah to prep</span></div><div class="stat"><b>${waiting.length}</b><span>On waitlist</span></div></div>`
+    + sec("Out of stock, order more", sOut.map(i=>`<li>${esc(i.name)}${i.size ? ` (${esc(i.size)})` : ""}${i.note ? ` · ${esc(i.note)}` : ""}</li>`))
+    + sec("Running low", sLow.map(i=>`<li>${esc(i.name)}${i.size ? ` (${esc(i.size)})` : ""} · ${esc(i.qty)}${i.unit ? " "+esc(i.unit) : ""} left</li>`))
     + sec(`Your tables (${mine.length})`, mine.map(li))
     + sec("Big parties (6+)", big.map(li))
     + sec("Hookah to prepare", hk.map(r=>`<li>${fmtTime(r.time)} · Table ${esc(r.table)}: ${esc(r.hookah)}</li>`))
@@ -676,7 +706,7 @@ let weekStart = mondayOf(new Date());
 let selected = iso(new Date());
 let all = [];           // reservations in the visible week
 let unsub = null;
-let editingId = null, tab = "map", tabTouched = false, tablesSeen = false, wl = [], wlFrom = null, blocks = [], notes = [], trash = [], tables = [], briefed = false;
+let editingId = null, tab = "map", tabTouched = false, tablesSeen = false, wl = [], wlFrom = null, blocks = [], notes = [], trash = [], tables = [], supplies = [], briefed = false;
 
 /* ---------- PIN pad sign-in (no names are shown) ---------- */
 const PIN_SUFFIX = "-rsv", LEGACY_LOGIN = "manager@staff.local"; // Firebase needs 6+ characters, so the PIN gets a fixed tail
@@ -730,7 +760,7 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
   onAuthStateChanged(auth, async user => {
     $("boot").hidden = true;
     if (!user) {
-      me = null; all = []; wl = []; blocks = []; notes = []; trash = []; tables = []; decor = []; staffList = []; stockOut = []; briefed = false; if (unsub) { unsub(); unsub = null; }
+      me = null; all = []; wl = []; blocks = []; notes = []; trash = []; tables = []; decor = []; staffList = []; stockOut = []; supplies = []; briefed = false; if (unsub) { unsub(); unsub = null; }
       clearTimeout(idleT); $("app").hidden = true; $("login").hidden = false; resetPad(); return;
     }
     try {
@@ -741,7 +771,7 @@ if (firebaseConfig.apiKey.startsWith("YOUR_")) {
     mine = me.role !== "manager";
     $("mineBtn").setAttribute("aria-pressed", mine);
     $("who").textContent = `Signed in as ${me.name}`;
-    $("staffBtn").hidden = $("expBtn").hidden = $("blockBtn").hidden = $("tablesBtn").hidden = $("hookahBtn").hidden = me.role !== "manager";
+    $("staffBtn").hidden = $("expBtn").hidden = $("blockBtn").hidden = $("tablesBtn").hidden = $("hookahBtn").hidden = $("tabSup").hidden = me.role !== "manager";
     setNet();
     $("login").hidden = true; $("app").hidden = false; $("loginMsg").textContent = ""; resetPad();
     tab = "map"; tabTouched = false; tablesSeen = false;
@@ -832,12 +862,14 @@ function subscribe(){
   }, () => {});
   const u7 = onSnapshot(doc(db,"notes","_stock"), snap => { stockOut = snap.exists() ? (snap.data().out || []) : []; fillHookahPick(); if ($("stockDlg").open) renderStock(); render(); }, () => {});
   const u8 = onSnapshot(collection(db,"staff"), snap => { staffList = snap.docs.map(d=>({ id:d.id, ...d.data() })).sort((a,b)=>a.name.localeCompare(b.name)); renderStaff(); render(); }, () => {});
-  unsub = () => [u1,u2,u3,u4,u5,u6,u7,u8].forEach(u=>u());
+  const u9 = me?.role === "manager" ? onSnapshot(collection(db,"supplies"), snap => { supplies = snap.docs.map(d=>({ id:d.id, ...d.data() })); render(); }, () => toast("Supplies can't load. Add the supplies rule in Firestore (see README).")) : () => {};
+  unsub = () => [u1,u2,u3,u4,u5,u6,u7,u8,u9].forEach(u=>u());
 }
 
 /* ---------- Render ---------- */
 function render(){
   if (mapDrag || mapGest || mapCarry) return;
+  if (tab==="sup" && me?.role !== "manager") tab = "map";
   if (tab!=="map") { mapEdit = false; moveId = null; if (mapFull) { mapFull = false; document.documentElement.style.overflow = ""; } }
   const end = addDays(weekStart,6);
   const o = { month:"short", day:"numeric" };
@@ -860,13 +892,13 @@ function render(){
   const left = live.filter(r=>["reserved","arrived"].includes(r.status)).length;
   $("sum").textContent = day.length ? `${live.length} reservations, ${guests} guests, ${left} still to be seated${live.some(r=>r.hookah&&!r.hookahDone)?`, ${live.filter(r=>r.hookah&&!r.hookahDone).length} hookah prep pending`:""}` : "";
 
-  $("addBtn").textContent = tab==="wl" ? "Add to waitlist" : "New reservation"; $("fab").textContent = tab==="map" ? "+" : "+ " + $("addBtn").textContent;
+  $("addBtn").textContent = tab==="wl" ? "Add to waitlist" : tab==="sup" ? "Add item" : "New reservation"; $("fab").textContent = tab==="map" ? "+" : "+ " + $("addBtn").textContent;
   $("fab").setAttribute("aria-label", $("addBtn").textContent);
   $("fab").style.width = tab==="map" ? "56px" : ""; $("fab").style.padding = tab==="map" ? "0" : ""; $("fab").style.fontSize = tab==="map" ? "1.6rem" : "";
   document.querySelector(".tools").hidden = tab!=="res";
   const waiting = wl.filter(w=>w.date===selected && w.status==="waiting").sort((a,b)=>a.addedAt-b.addedAt);
   $("wlCount").textContent = waiting.length ? `(${waiting.length})` : "";
-  $("tabRes").setAttribute("aria-pressed", tab==="res"); $("tabWl").setAttribute("aria-pressed", tab==="wl"); $("tabHk").setAttribute("aria-pressed", tab==="hk"); $("tabMap").setAttribute("aria-pressed", tab==="map");
+  $("tabRes").setAttribute("aria-pressed", tab==="res"); $("tabWl").setAttribute("aria-pressed", tab==="wl"); $("tabHk").setAttribute("aria-pressed", tab==="hk"); $("tabSup").setAttribute("aria-pressed", tab==="sup"); $("tabMap").setAttribute("aria-pressed", tab==="map");
   if (tab==="wl") $("sum").textContent = wlSummary(waiting);
   const hkAll = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)), hkPend = hkAll.filter(r=>!r.hookahDone).length;
   const runs = hkAll.filter(activeSession), coalsDue = runs.filter(r=>coalLeft(r)<=0).length;
@@ -882,7 +914,7 @@ function render(){
   maybeBrief();
   if ($("tableDlg").open && !$("tableBody").contains(document.activeElement)) renderTable();
   if (tab==="map") applyView();
-  $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : tab==="hk" ? hkHtml(day) : tab==="map" ? mapHtml(day) : rows.length ? rows.map(r=>{
+  $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : tab==="sup" ? supHtml() : tab==="hk" ? hkHtml(day) : tab==="map" ? mapHtml(day) : rows.length ? rows.map(r=>{
     const clash = day.find(o=>o.id!==r.id && sameTable(o.table, r.table) && !["cancelled","noshow","completed"].includes(o.status) && !["cancelled","noshow","completed"].includes(r.status) && Math.abs(mins(o.time)-mins(r.time))<CONFLICT_MIN);
     return `<li class="res" data-s="${r.status}" data-id="${r.id}">
       <span class="time">${fmtTime(r.time)}</span>
@@ -1034,7 +1066,7 @@ $("wlForm").addEventListener("submit", async e => {
     $("wlForm").reset(); $("w_quote").value = 20; $("wlDlg").close(); toast("Added to waitlist");
   } catch { toast("Couldn't add. Try again."); }
 });
-$("addBtn").onclick = () => tab==="wl" ? $("wlDlg").showModal() : openForm(null);
+$("addBtn").onclick = () => tab==="wl" ? $("wlDlg").showModal() : tab==="sup" ? openSupply() : openForm(null);
 
 $("expBtn").onclick = async () => {
   try {
@@ -1603,6 +1635,82 @@ $("hookahDlg").addEventListener("click", e => {
   const d = e.target.dataset.hkdel; if (!d) return;
   const k = d.split(":"), key = k[0]==="f" ? "flavors" : "sizes";
   saveHookah({ ...hookahMenu, [key]: hookahMenu[key].filter((_,j)=>j!==Number(k[1])) });
+});
+
+/* ---------- Supplies (managers only) ---------- */
+let supEditId = null, supPhoto = "";
+const supState = i => Number(i.qty) <= 0 ? "out" : (Number(i.low) > 0 && Number(i.qty) <= Number(i.low) ? "low" : "ok");
+function supHtml(){
+  const out = supplies.filter(i=>supState(i)==="out").length, low = supplies.filter(i=>supState(i)==="low").length;
+  $("sum").textContent = supplies.length ? `${out} out, ${low} low, ${supplies.length} items` : "";
+  $("supCount").textContent = out ? `(${out})` : "";
+  const rank = { out:0, low:1, ok:2 };
+  const items = supplies.slice().sort((a,b)=>rank[supState(a)]-rank[supState(b)] || String(a.name).localeCompare(String(b.name)));
+  const head = `<li class="mapwrap"><div class="mapbar2"><button class="btn primary sm" data-sadd>+ Add item</button>${out+low ? `<button class="btn sm" data-scopy>Copy order list</button>` : ""}</div></li>`;
+  return head + (items.length ? items.map(i => {
+    const st = supState(i), img = String(i.photo||"").startsWith("data:image/") ? `<img src="${esc(i.photo)}" alt="">` : `<span class="nophoto">${esc((i.name||"?").slice(0,1).toUpperCase())}</span>`;
+    return `<li class="sup" data-st="${st}" data-sid="${i.id}">${img}
+      <div class="supinfo"><b>${esc(i.name)}</b>${i.size ? `<span class="sum" style="margin:0">Size: ${esc(i.size)}</span>` : ""}<span class="supq ${st}">${st==="out" ? "Out of stock" : `${esc(i.qty)}${i.unit ? " "+esc(i.unit) : ""} left`}${st==="low" ? " · low" : ""}</span>${i.note ? `<span class="sum" style="margin:0">${esc(i.note)}</span>` : ""}</div>
+      <div class="supctl"><button class="btn sm" data-sact="dec" aria-label="One less">−</button><button class="btn sm" data-sact="inc" aria-label="One more">+</button><button class="btn sm" data-sact="add">Restock</button><button class="btn sm" data-sact="edit">Edit</button></div></li>`;
+  }).join("") : `<li class="empty">No items yet. Tap Add item to track cups, boxes and other supplies.</li>`);
+}
+function shrinkImage(file, max = 320, q = .72){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max/Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.width*k)); c.height = Math.max(1, Math.round(img.height*k)); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", q)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
+    img.src = url;
+  });
+}
+function showSupPhoto(){ $("supImg").hidden = !supPhoto; if (supPhoto) $("supImg").src = supPhoto; $("supNoImg").hidden = !!supPhoto; }
+function openSupply(i){
+  supEditId = i?.id || null; supPhoto = i?.photo || "";
+  $("supTitle").textContent = i ? "Edit item" : "Add item"; $("supMsg").textContent = ""; $("supDel").hidden = !i;
+  $("sp_name").value = i?.name || ""; $("sp_size").value = i?.size || ""; $("sp_unit").value = i?.unit || "";
+  $("sp_qty").value = i ? i.qty : ""; $("sp_low").value = i?.low || ""; $("sp_note").value = i?.note || "";
+  showSupPhoto(); $("supDlg").showModal();
+}
+$("tabSup").onclick = () => { tab = "sup"; render(); };
+$("supFile").addEventListener("change", async () => {
+  const f = $("supFile").files[0]; if (!f) return;
+  try { supPhoto = await shrinkImage(f); showSupPhoto(); $("supMsg").textContent = ""; } catch { $("supMsg").textContent = "Couldn't read that photo. Try another one."; }
+  $("supFile").value = "";
+});
+$("supNoPhoto").onclick = () => { supPhoto = ""; showSupPhoto(); };
+$("supCancel").onclick = () => $("supDlg").close();
+$("supForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const data = { name:$("sp_name").value.trim(), size:$("sp_size").value.trim(), unit:$("sp_unit").value.trim(), qty:Math.max(0, Math.round(Number($("sp_qty").value) || 0)), low:$("sp_low").value === "" ? 0 : Math.max(0, Math.round(Number($("sp_low").value) || 0)), note:$("sp_note").value.trim(), photo:supPhoto, updatedAt:Date.now(), updatedBy:me.name };
+  try {
+    if (supEditId) await wUpd(doc(db,"supplies",supEditId), data); else await wAdd(collection(db,"supplies"), { ...data, createdAt:Date.now() });
+    $("supDlg").close(); toast("Item saved");
+  } catch { $("supMsg").textContent = "Couldn't save. Check your connection and that the supplies rule is published."; }
+});
+$("supDel").onclick = async () => {
+  if (!supEditId || !confirm("Delete this item?")) return;
+  try { await wDel(doc(db,"supplies",supEditId)); $("supDlg").close(); toast("Item deleted"); } catch { toast("Couldn't delete. Try again."); }
+};
+async function setQty(i, qty){
+  const prev = i.qty; i.qty = qty; render();
+  try { await wUpd(doc(db,"supplies",i.id), { qty, updatedAt:Date.now(), updatedBy:me.name }); }
+  catch { i.qty = prev; render(); toast("Couldn't update. Try again."); }
+}
+async function copyOrderList(){
+  const need = supplies.filter(i=>supState(i)!=="ok").sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const text = `Order list ${new Date().toLocaleDateString(undefined,{month:"short",day:"numeric"})}\n` + need.map(i=>`- ${i.name}${i.size ? " ("+i.size+")" : ""}: ${supState(i)==="out" ? "OUT" : i.qty+(i.unit ? " "+i.unit : "")+" left (low)"}${i.note ? " · "+i.note : ""}`).join("\n");
+  try { await navigator.clipboard.writeText(text); toast("Order list copied"); } catch { prompt("Copy this order list:", text); }
+}
+$("list").addEventListener("click", async e => {
+  const b = e.target.closest("[data-sact],[data-sadd],[data-scopy]"); if (!b) return;
+  if (b.hasAttribute("data-sadd")) return openSupply();
+  if (b.hasAttribute("data-scopy")) return copyOrderList();
+  const li = b.closest("[data-sid]"), i = li && supplies.find(x=>x.id===li.dataset.sid); if (!i) return;
+  const act = b.dataset.sact; let qty = Number(i.qty) || 0;
+  if (act==="edit") return openSupply(i);
+  if (act==="dec") qty = Math.max(0, qty-1);
+  if (act==="inc") qty += 1;
+  if (act==="add") { const n = Math.round(Number(prompt(`How many ${i.name} were added?`))); if (!(n > 0)) return; qty += n; }
+  await setQty(i, qty);
 });
 
 /* ---------- Hookah session timer ---------- */
