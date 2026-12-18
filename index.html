@@ -224,6 +224,9 @@ dialog{max-height:92dvh;overflow:auto}
 .supctl{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .supphoto{display:grid;place-items:center;background:var(--bg);border-radius:12px;min-height:110px;overflow:hidden;color:var(--muted)}
 .supphoto img{max-width:100%;max-height:180px;display:block}
+.grp{font:700 1rem var(--sans);margin:12px 0 0}
+.supq{background:none;border:0;padding:6px 0;text-align:left;font:inherit;font-weight:700;cursor:pointer;color:inherit;text-decoration:underline dotted}
+select[data-sloc]{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;min-height:44px}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -396,8 +399,12 @@ dialog{max-height:92dvh;overflow:auto}
     <div class="supphoto"><img id="supImg" alt="" hidden><span id="supNoImg">No photo yet</span></div>
     <div class="chips"><label class="btn sm" style="cursor:pointer">Take or choose photo<input id="supFile" type="file" accept="image/*" hidden></label><button type="button" class="btn sm" id="supNoPhoto">Remove photo</button></div>
     <label>Item name <input id="sp_name" required maxlength="40" placeholder="Coffee cups" autocapitalize="words" autocomplete="off"></label>
+    <div class="g2"><label>Category <input id="sp_cat" list="catOpts" maxlength="30" placeholder="Cups, Boxes, Cleaning" autocapitalize="words" autocomplete="off"></label><label>Kept in (location) <input id="sp_loc" list="locOpts" maxlength="40" placeholder="Storage building" autocapitalize="words" autocomplete="off"></label></div>
+    <datalist id="catOpts"></datalist><datalist id="locOpts"></datalist>
     <div class="g2"><label>Size <input id="sp_size" maxlength="30" placeholder="12 oz" autocomplete="off"></label><label>Unit <input id="sp_unit" maxlength="12" placeholder="pcs, boxes" autocomplete="off"></label></div>
-    <div class="g2"><label>Quantity left <input id="sp_qty" type="number" min="0" required inputmode="numeric"></label><label>Low at (optional) <input id="sp_low" type="number" min="0" inputmode="numeric" placeholder="e.g. 20"></label></div>
+    <div class="g2"><label>Amount left <input id="sp_qty" required inputmode="decimal" placeholder="12, 1.5 or 1 1/2" autocomplete="off"></label><label>Low at (optional) <input id="sp_low" inputmode="decimal" placeholder="e.g. 20 or 0.5" autocomplete="off"></label></div>
+    <p class="sum" style="margin:-6px 0 0">Whole or part amounts work: 3, 1.5, 1 1/2 or "1 and a half".</p>
+    <label>Expected date (optional) <input id="sp_exp" type="date"></label>
     <label>Where to order or note <input id="sp_note" maxlength="80" placeholder="Supplier, order code" autocomplete="off"></label>
     <p class="msg" id="supMsg" role="alert"></p>
     <div class="actions"><button type="button" class="btn danger" id="supDel" hidden>Delete</button><span class="spacer"></span><button type="button" class="btn" id="supCancel">Cancel</button><button type="submit" class="btn primary">Save item</button></div>
@@ -602,8 +609,8 @@ function briefHtml(){
   const sec = (t, items) => items.length ? `<div class="bsec"><h3>${t}</h3><ul>${items.join("")}</ul></div>` : "";
   const sOut = me?.role==="manager" ? supplies.filter(i=>supState(i)==="out") : [], sLow = me?.role==="manager" ? supplies.filter(i=>supState(i)==="low") : [];
   return `<div class="stats"><div class="stat"><b>${live.length}</b><span>Reservations</span></div><div class="stat"><b>${guests}</b><span>Guests</span></div><div class="stat"><b>${hk.length}</b><span>Hookah to prep</span></div><div class="stat"><b>${waiting.length}</b><span>On waitlist</span></div></div>`
-    + sec("Out of stock, order more", sOut.map(i=>`<li>${esc(i.name)}${i.size ? ` (${esc(i.size)})` : ""}${i.note ? ` · ${esc(i.note)}` : ""}</li>`))
-    + sec("Running low", sLow.map(i=>`<li>${esc(i.name)}${i.size ? ` (${esc(i.size)})` : ""} · ${esc(i.qty)}${i.unit ? " "+esc(i.unit) : ""} left</li>`))
+    + sec("Out of stock, order more", sOut.map(i=>{ const ex = expInfo(i); return `<li>${esc(i.name)}${i.size ? ` (${esc(i.size)})` : ""}${ex ? ` · ${esc(ex.text)}` : ""}${i.note ? ` · ${esc(i.note)}` : ""}</li>`; }))
+    + sec("Running low", sLow.map(i=>`<li>${esc(i.name)}${i.size ? ` (${esc(i.size)})` : ""} · ${fmtQty(i.qty)}${i.unit ? " "+esc(i.unit) : ""} left</li>`))
     + sec(`Your tables (${mine.length})`, mine.map(li))
     + sec("Big parties (6+)", big.map(li))
     + sec("Hookah to prepare", hk.map(r=>`<li>${fmtTime(r.time)} · Table ${esc(r.table)}: ${esc(r.hookah)}</li>`))
@@ -631,8 +638,6 @@ const beep = () => { try {
 } catch {} };
 const ping = msg => { toast(msg); if (sndOn) beep(); if (vibOn && navigator.vibrate) navigator.vibrate([200,100,200]); };
 ["gesturestart","gesturechange","gestureend"].forEach(g => document.addEventListener(g, e => e.preventDefault()));
-let lastTap = 0;
-document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTap < 350 && !e.target.closest("input,textarea,select")) e.preventDefault(); lastTap = n; }, { passive:false });
 addEventListener("pointerdown", () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {} }, { once:true });
 const blockAt = (date, table, time) => blocks.find(b=>b.date===date && String(b.table)===String(table) && (!b.from || (mins(time)>=mins(b.from) && mins(time)<=mins(b.to||"23:59"))));
 function checkAlerts(late){
@@ -750,7 +755,10 @@ function pressKey(k){
   $("loginMsg").textContent = ""; drawDots();
   if (pinBuf.length === 4) submitPin();
 }
-$("pad").onclick = e => { const b = e.target.closest("[data-k]"); if (b) pressKey(b.dataset.k); };
+/* Keys react on touch-down (no waiting for the click). A later click only counts for keyboard use. */
+let padDown = 0;
+$("pad").addEventListener("pointerdown", e => { const b = e.target.closest("[data-k]"); if (!b) return; e.preventDefault(); padDown = Date.now(); pressKey(b.dataset.k); });
+$("pad").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b && Date.now() - padDown > 600) pressKey(b.dataset.k); });
 document.addEventListener("keydown", e => { if ($("login").hidden) return; if (/^\d$/.test(e.key)) pressKey(e.key); else if (e.key === "Backspace") pressKey("back"); });
 drawDots();
 
@@ -1640,19 +1648,55 @@ $("hookahDlg").addEventListener("click", e => {
 /* ---------- Supplies (managers only) ---------- */
 let supEditId = null, supPhoto = "";
 const supState = i => Number(i.qty) <= 0 ? "out" : (Number(i.low) > 0 && Number(i.qty) <= Number(i.low) ? "low" : "ok");
+/* Amounts can be whole or part: 3, 1.5, 1 1/2, 1 and a half */
+const FRACS = [[.125,"⅛"],[.25,"¼"],[1/3,"⅓"],[.375,"⅜"],[.5,"½"],[.625,"⅝"],[2/3,"⅔"],[.75,"¾"],[.875,"⅞"]];
+function fmtQty(n){
+  n = Number(n); if (!isFinite(n) || n < 0) return "0";
+  const whole = Math.floor(n + 1e-9), frac = n - whole;
+  if (frac < .01) return String(whole);
+  const f = FRACS.find(x=>Math.abs(frac - x[0]) < .012);
+  return f ? (whole ? String(whole) : "") + f[1] : String(Math.round(n*100)/100);
+}
+function parseQty(str){
+  const U = { "½":.5, "¼":.25, "¾":.75, "⅓":1/3, "⅔":2/3, "⅛":.125, "⅜":.375, "⅝":.625, "⅞":.875 };
+  let t = String(str ?? "").trim().toLowerCase().replace(/&/g," and ").replace(/,/g,".").replace(/\s+/g," ");
+  if (!t) return NaN;
+  t = t.replace(/\band a half\b|\band half\b/g," 1/2").replace(/\ba half\b|\bhalf\b/g,"1/2").replace(/\ba quarter\b|\bquarter\b/g,"1/4").replace(/\band\b/g," ").replace(/\s+/g," ").trim();
+  let m = t.match(/^(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔⅛⅜⅝⅞])$/); if (m) return (m[1] ? Number(m[1]) : 0) + U[m[2]];
+  m = t.match(/^(\d+)\s+(\d+)\/(\d+)$/); if (m) return Number(m[3]) ? Number(m[1]) + Number(m[2])/Number(m[3]) : NaN;
+  m = t.match(/^(\d+)\/(\d+)$/); if (m) return Number(m[2]) ? Number(m[1])/Number(m[2]) : NaN;
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+const roundQ = n => Math.round(n*1000)/1000;
+let supCat = "", supLoc = "";
+const DEF_CATS = ["Cups","Boxes","Bags","Paper goods","Cleaning","Hookah","Other"], DEF_LOCS = ["Storage building","Kitchen","Bar","Front counter","Freezer"];
+const supCats = () => [...new Set(supplies.map(i=>i.category||"").filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const supLocs = () => [...new Set(supplies.map(i=>i.location||"").filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const fmtDay = d => new Date(d+"T00:00:00").toLocaleDateString(undefined,{ weekday:"short", month:"short", day:"numeric" });
+const expInfo = i => { if (!i.expected) return null; const late = i.expected < iso(new Date()) && supState(i) !== "ok"; return { text:`Expected ${fmtDay(i.expected)}${late ? " (date passed)" : ""}`, late }; };
 function supHtml(){
   const out = supplies.filter(i=>supState(i)==="out").length, low = supplies.filter(i=>supState(i)==="low").length;
   $("sum").textContent = supplies.length ? `${out} out, ${low} low, ${supplies.length} items` : "";
   $("supCount").textContent = out ? `(${out})` : "";
-  const rank = { out:0, low:1, ok:2 };
-  const items = supplies.slice().sort((a,b)=>rank[supState(a)]-rank[supState(b)] || String(a.name).localeCompare(String(b.name)));
-  const head = `<li class="mapwrap"><div class="mapbar2"><button class="btn primary sm" data-sadd>+ Add item</button>${out+low ? `<button class="btn sm" data-scopy>Copy order list</button>` : ""}</div></li>`;
-  return head + (items.length ? items.map(i => {
-    const st = supState(i), img = String(i.photo||"").startsWith("data:image/") ? `<img src="${esc(i.photo)}" alt="">` : `<span class="nophoto">${esc((i.name||"?").slice(0,1).toUpperCase())}</span>`;
+  const cats = supCats(), locs = supLocs();
+  if (supCat && !cats.includes(supCat)) supCat = ""; if (supLoc && !locs.includes(supLoc)) supLoc = "";
+  const shown = supplies.filter(i => (!supCat || (i.category||"")===supCat) && (!supLoc || (i.location||"")===supLoc));
+  const rank = { out:0, low:1, ok:2 }, groups = {};
+  shown.forEach(i => (groups[i.category || "No category"] = groups[i.category || "No category"] || []).push(i));
+  const names = Object.keys(groups).sort((a,b)=>(a==="No category")-(b==="No category") || a.localeCompare(b));
+  const bar = `<li class="mapwrap"><div class="mapbar2"><button class="btn primary sm" data-sadd>+ Add item</button>${out+low ? `<button class="btn sm" data-scopy>Copy order list</button>` : ""}</div>
+    ${cats.length ? `<div class="zonechips" style="margin-bottom:8px"><button class="btn sm" data-scat="" aria-pressed="${!supCat}">All</button>${cats.map(c=>`<button class="btn sm" data-scat="${esc(c)}" aria-pressed="${supCat===c}">${esc(c)}</button>`).join("")}</div>` : ""}
+    ${locs.length ? `<select data-sloc aria-label="Filter by location" style="width:100%"><option value="">All locations</option>${locs.map(l=>`<option ${supLoc===l?"selected":""}>${esc(l)}</option>`).join("")}</select>` : ""}</li>`;
+  const card = i => {
+    const st = supState(i), ex = expInfo(i), img = String(i.photo||"").startsWith("data:image/") ? `<img src="${esc(i.photo)}" alt="">` : `<span class="nophoto">${esc((i.name||"?").slice(0,1).toUpperCase())}</span>`;
     return `<li class="sup" data-st="${st}" data-sid="${i.id}">${img}
-      <div class="supinfo"><b>${esc(i.name)}</b>${i.size ? `<span class="sum" style="margin:0">Size: ${esc(i.size)}</span>` : ""}<span class="supq ${st}">${st==="out" ? "Out of stock" : `${esc(i.qty)}${i.unit ? " "+esc(i.unit) : ""} left`}${st==="low" ? " · low" : ""}</span>${i.note ? `<span class="sum" style="margin:0">${esc(i.note)}</span>` : ""}</div>
+      <div class="supinfo"><b>${esc(i.name)}</b>${i.size ? `<span class="sum" style="margin:0">Size: ${esc(i.size)}</span>` : ""}<button class="supq ${st}" data-sact="set" aria-label="Set the exact amount left">${st==="out" ? "Out of stock" : `${fmtQty(i.qty)}${i.unit ? " "+esc(i.unit) : ""} left`}${st==="low" ? " · low" : ""}</button>${i.location ? `<span class="sum" style="margin:0">Kept in: ${esc(i.location)}</span>` : ""}${ex ? `<span class="sum" style="margin:0;${ex.late ? "color:var(--noshow);font-weight:700" : ""}">${esc(ex.text)}</span>` : ""}${i.note ? `<span class="sum" style="margin:0">${esc(i.note)}</span>` : ""}</div>
       <div class="supctl"><button class="btn sm" data-sact="dec" aria-label="One less">−</button><button class="btn sm" data-sact="inc" aria-label="One more">+</button><button class="btn sm" data-sact="add">Restock</button><button class="btn sm" data-sact="edit">Edit</button></div></li>`;
-  }).join("") : `<li class="empty">No items yet. Tap Add item to track cups, boxes and other supplies.</li>`);
+  };
+  return bar + (names.length ? names.map(n => {
+    const arr = groups[n].sort((a,b)=>rank[supState(a)]-rank[supState(b)] || String(a.name).localeCompare(String(b.name))), o = arr.filter(i=>supState(i)==="out").length;
+    return `<li class="mapwrap"><h3 class="grp">${esc(n)}${o ? ` <small style="color:var(--noshow)">${o} out</small>` : ""}</h3></li>` + arr.map(card).join("");
+  }).join("") : `<li class="empty">${supplies.length ? "Nothing matches this filter." : "No items yet. Tap Add item to track cups, boxes and other supplies."}</li>`);
 }
 function shrinkImage(file, max = 320, q = .72){
   return new Promise((res, rej) => {
@@ -1667,7 +1711,10 @@ function openSupply(i){
   supEditId = i?.id || null; supPhoto = i?.photo || "";
   $("supTitle").textContent = i ? "Edit item" : "Add item"; $("supMsg").textContent = ""; $("supDel").hidden = !i;
   $("sp_name").value = i?.name || ""; $("sp_size").value = i?.size || ""; $("sp_unit").value = i?.unit || "";
-  $("sp_qty").value = i ? i.qty : ""; $("sp_low").value = i?.low || ""; $("sp_note").value = i?.note || "";
+  $("sp_cat").value = i?.category || ""; $("sp_loc").value = i?.location || "";
+  $("sp_qty").value = i ? String(i.qty) : ""; $("sp_low").value = i?.low ? String(i.low) : ""; $("sp_note").value = i?.note || ""; $("sp_exp").value = i?.expected || "";
+  $("catOpts").innerHTML = [...new Set([...DEF_CATS, ...supCats()])].map(x=>`<option value="${esc(x)}">`).join("");
+  $("locOpts").innerHTML = [...new Set([...DEF_LOCS, ...supLocs()])].map(x=>`<option value="${esc(x)}">`).join("");
   showSupPhoto(); $("supDlg").showModal();
 }
 $("tabSup").onclick = () => { tab = "sup"; render(); };
@@ -1680,7 +1727,10 @@ $("supNoPhoto").onclick = () => { supPhoto = ""; showSupPhoto(); };
 $("supCancel").onclick = () => $("supDlg").close();
 $("supForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const data = { name:$("sp_name").value.trim(), size:$("sp_size").value.trim(), unit:$("sp_unit").value.trim(), qty:Math.max(0, Math.round(Number($("sp_qty").value) || 0)), low:$("sp_low").value === "" ? 0 : Math.max(0, Math.round(Number($("sp_low").value) || 0)), note:$("sp_note").value.trim(), photo:supPhoto, updatedAt:Date.now(), updatedBy:me.name };
+  const qty = parseQty($("sp_qty").value), lowRaw = $("sp_low").value.trim(), low = lowRaw === "" ? 0 : parseQty(lowRaw);
+  if (!isFinite(qty) || qty < 0) { $("supMsg").textContent = "Enter the amount left like 12, 1.5 or 1 1/2."; return; }
+  if (!isFinite(low) || low < 0) { $("supMsg").textContent = "Low at should be a number like 20 or 0.5, or leave it empty."; return; }
+  const data = { name:$("sp_name").value.trim(), size:$("sp_size").value.trim(), unit:$("sp_unit").value.trim(), category:$("sp_cat").value.trim(), location:$("sp_loc").value.trim(), qty:roundQ(qty), low:roundQ(low), expected:$("sp_exp").value, note:$("sp_note").value.trim(), photo:supPhoto, updatedAt:Date.now(), updatedBy:me.name };
   try {
     if (supEditId) await wUpd(doc(db,"supplies",supEditId), data); else await wAdd(collection(db,"supplies"), { ...data, createdAt:Date.now() });
     $("supDlg").close(); toast("Item saved");
@@ -1696,11 +1746,13 @@ async function setQty(i, qty){
   catch { i.qty = prev; render(); toast("Couldn't update. Try again."); }
 }
 async function copyOrderList(){
-  const need = supplies.filter(i=>supState(i)!=="ok").sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  const text = `Order list ${new Date().toLocaleDateString(undefined,{month:"short",day:"numeric"})}\n` + need.map(i=>`- ${i.name}${i.size ? " ("+i.size+")" : ""}: ${supState(i)==="out" ? "OUT" : i.qty+(i.unit ? " "+i.unit : "")+" left (low)"}${i.note ? " · "+i.note : ""}`).join("\n");
+  const need = supplies.filter(i=>supState(i)!=="ok").sort((a,b)=>String(a.category||"~").localeCompare(String(b.category||"~")) || String(a.name).localeCompare(String(b.name)));
+  const line = i => `- ${i.name}${i.size ? " ("+i.size+")" : ""}: ${supState(i)==="out" ? "OUT" : fmtQty(i.qty)+(i.unit ? " "+i.unit : "")+" left (low)"}${i.location ? " · in "+i.location : ""}${i.expected ? " · expected "+fmtDay(i.expected) : ""}${i.note ? " · "+i.note : ""}`;
+  const text = `Order list ${new Date().toLocaleDateString(undefined,{month:"short",day:"numeric"})}\n` + need.map(line).join("\n");
   try { await navigator.clipboard.writeText(text); toast("Order list copied"); } catch { prompt("Copy this order list:", text); }
 }
 $("list").addEventListener("click", async e => {
+  const cat = e.target.closest("[data-scat]"); if (cat) { supCat = cat.dataset.scat; return render(); }
   const b = e.target.closest("[data-sact],[data-sadd],[data-scopy]"); if (!b) return;
   if (b.hasAttribute("data-sadd")) return openSupply();
   if (b.hasAttribute("data-scopy")) return copyOrderList();
@@ -1709,9 +1761,11 @@ $("list").addEventListener("click", async e => {
   if (act==="edit") return openSupply(i);
   if (act==="dec") qty = Math.max(0, qty-1);
   if (act==="inc") qty += 1;
-  if (act==="add") { const n = Math.round(Number(prompt(`How many ${i.name} were added?`))); if (!(n > 0)) return; qty += n; }
-  await setQty(i, qty);
+  if (act==="set") { const raw = prompt(`How many ${i.name} are left? You can type 12, 1.5, 1 1/2 or 1 and a half.`, String(qty)); if (raw === null) return; const v = parseQty(raw); if (!isFinite(v) || v < 0) return toast("Enter a number like 12 or 1.5."); qty = v; }
+  if (act==="add") { const raw = prompt(`How many ${i.name} were added? You can type 1.5 or 1 1/2.`); if (raw === null) return; const v = parseQty(raw); if (!(v > 0)) return toast("Enter a number above 0."); qty += v; }
+  await setQty(i, roundQ(qty));
 });
+$("list").addEventListener("change", e => { if (e.target.matches("[data-sloc]")) { supLoc = e.target.value; render(); } });
 
 /* ---------- Hookah session timer ---------- */
 async function hookahAction(r, act){
