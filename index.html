@@ -5,23 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Reservation checklist</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#F1F5F9">
-<script>try{var d=document.documentElement,t=localStorage.getItem("theme")||"ocean",z=localStorage.getItem("tsize");if(t!=="auto")d.dataset.theme=t;if(z&&z!=="normal")d.dataset.size=z}catch(e){document.documentElement.dataset.theme="ocean"}</script>
+<meta name="theme-color" content="#F2F2F7">
+<script>try{var d=document.documentElement,t=localStorage.getItem("theme")||"auto",z=localStorage.getItem("tsize");if(t!=="auto")d.dataset.theme=t;if(z&&z!=="normal")d.dataset.size=z}catch(e){}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reservations">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#eef1ee; --card:#fff; --ink:#13211f; --muted:#5d6b68; --line:#d5dcd8; --brand:#0f5c55; --on:#fff; --accent:#E9B44C; color-scheme:light dark;
-  --reserved:#b7791f; --arrived:#2b6cb0; --seated:#2f855a; --done:#718096; --noshow:#c53030; --cancelled:#a0aec0;
-  --sans:"Instrument Sans",system-ui,sans-serif; --serif:"Newsreader",Georgia,serif;
+  --bg:#F2F2F7; --card:#FFFFFF; --ink:#000000; --muted:#6C6C70; --line:#D1D1D6; --brand:#007AFF; --on:#fff; --accent:#FF9500; color-scheme:light dark;
+  --reserved:#F08A00; --arrived:#007AFF; --seated:#2E9E4F; --done:#8E8E93; --noshow:#E5362B; --cancelled:#AEAEB2;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif; --serif:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#0f1715; --card:#18231f; --ink:#e8efec; --muted:#97a6a1; --line:#2a3a35; --brand:#4fb3a6; --on:#0f1715;}
+  :root{--bg:#000000; --card:#1C1C1E; --ink:#FFFFFF; --muted:#9A9AA0; --line:#38383A; --brand:#0A84FF; --on:#fff;}
 }
 *{box-sizing:border-box}
 html{font-size:16px;-webkit-text-size-adjust:100%}
@@ -227,6 +224,85 @@ dialog{max-height:92dvh;overflow:auto}
 .grp{font:700 1rem var(--sans);margin:12px 0 0}
 .supq{background:none;border:0;padding:6px 0;text-align:left;font:inherit;font-weight:700;cursor:pointer;color:inherit;text-decoration:underline dotted}
 select[data-sloc]{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;min-height:44px}
+/* ===== Apple design layer ===== */
+:root{--fill:rgba(120,120,128,.12);--fill2:rgba(120,120,128,.2);--glass:color-mix(in srgb,var(--card) 76%,transparent)}
+html{font-size:17px}
+html[data-size=large]{font-size:19px}
+html[data-size=xl]{font-size:21px}
+body{letter-spacing:-.011em;-webkit-font-smoothing:antialiased}
+header{align-items:flex-end}
+header h1,.login h1{font:700 2.05rem/1.08 var(--sans);letter-spacing:-.03em}
+.login h1{text-align:center}
+.btn{border:0;background:var(--fill);color:var(--brand);border-radius:12px;font-weight:600;padding:10px 16px}
+.btn:active{opacity:.55}
+.btn.primary{background:var(--brand);color:var(--on)}
+.btn.danger{color:var(--noshow)}
+.btn.sm{border-radius:999px;padding:6px 14px}
+.btn[aria-pressed=true]{background:var(--brand);color:var(--on)}
+.btn[disabled]{opacity:.35}
+.net{border:0;background:var(--fill);color:var(--muted)}
+.net.ok{color:var(--seated);background:color-mix(in srgb,var(--seated) 14%,transparent)}
+.net.sync{color:var(--arrived);background:color-mix(in srgb,var(--arrived) 14%,transparent)}
+.net.off{color:var(--reserved);background:color-mix(in srgb,var(--reserved) 16%,transparent)}
+.wrap{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+.days{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);margin:0 -16px 8px;padding:8px 16px}
+.day{border:0;background:transparent;border-radius:12px;padding:6px 2px}
+.day[aria-pressed=true]{background:var(--brand);color:var(--on)}
+.day.today:not([aria-pressed=true]){border:0}
+.day.today:not([aria-pressed=true]) b{color:var(--brand)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-top:.5px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabbar .tab{position:relative;flex:1;min-width:0;display:grid;justify-items:center;gap:2px;border:0;background:none;color:var(--muted);font-size:.62rem;font-weight:600;padding:3px 0;min-height:48px}
+.tabbar .tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tabbar .tab[aria-pressed=true]{color:var(--brand)}
+.tabbar .tab .cnt{position:absolute;top:0;left:calc(50% + 6px);background:var(--noshow);color:#fff;border-radius:999px;font-size:.65rem;min-width:18px;height:18px;line-height:18px;padding:0 5px;text-align:center}
+.tabbar .tab .cnt:empty{display:none}
+.fab{bottom:calc(78px + env(safe-area-inset-bottom));box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.seg{display:flex;gap:2px;background:var(--fill);padding:2px;border-radius:10px;overflow:hidden}
+.seg .btn{flex:1;background:transparent;color:var(--ink);border-radius:8px;padding:7px 8px;font-weight:500}
+.seg .btn[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.2),0 0 0 .5px rgba(0,0,0,.04)}
+.tools input,.tools select{border:0;background:var(--fill);border-radius:10px;padding:10px 14px}
+.res{border:0;border-left-width:0;border-radius:16px;padding:14px;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent)}
+.res[data-s]{border-left-width:0}
+.res .time::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--st,var(--reserved));margin-right:8px;vertical-align:middle;position:relative;top:-2px}
+.res[data-s=arrived]{--st:var(--arrived)}
+.res[data-s=seated]{--st:var(--seated)}
+.res[data-s=completed]{--st:var(--done)}
+.res[data-s=noshow]{--st:var(--noshow)}
+.res[data-s=cancelled]{--st:var(--cancelled)}
+.tbl{background:var(--fill2);color:var(--ink);border-radius:999px;padding:3px 12px}
+.row2 select{border:0;background:var(--fill);color:var(--brand);border-radius:999px;padding:6px 12px;font-weight:600}
+.badge{border:0;background:var(--fill)}
+.badge.late{background:var(--noshow);color:#fff}
+.alert{border-radius:14px}
+.notes{border:0;border-radius:16px;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent)}
+.noteadd input{background:var(--card);border:0;border-radius:10px}
+.empty{border:0;background:var(--card);border-radius:16px}
+.sup{border:0;border-radius:16px;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent)}
+.sup[data-st=out]{background:color-mix(in srgb,var(--noshow) 8%,var(--card))}
+dialog{border:0;border-radius:22px;background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+dialog::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:rgba(120,120,128,.4);margin:8px auto 0}
+dialog[open]{animation:sheetUp .32s cubic-bezier(.2,.9,.25,1)}
+@keyframes sheetUp{from{transform:translateY(44px);opacity:0}}
+@media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+@media (max-width:640px){dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+form input,form select,form textarea{background:var(--card);border:0;border-radius:12px;padding:12px 14px}
+label{color:var(--muted);font-weight:500;font-size:.8rem}
+.actions{background:var(--bg)}
+.party{background:var(--card);border-radius:14px}
+.stat{background:var(--card);border-radius:14px}
+.slist li{background:var(--card);border:0;border-radius:12px;padding:10px 14px}
+.toast{background:rgba(44,44,46,.92);color:#fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:999px;bottom:calc(92px + env(safe-area-inset-bottom));box-shadow:0 8px 24px rgba(0,0,0,.25);font-weight:600;max-width:92vw}
+.mapview{border:0;border-radius:16px;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent)}
+.mzoom .btn{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--brand);border-radius:50%;width:44px;min-height:44px}
+.mt{border-radius:.6em}
+.login{max-width:340px}
+.dots i{width:14px;height:14px;border:1.5px solid var(--ink)}
+.pad{gap:16px 20px;max-width:300px}
+.pad .btn{width:78px;height:78px;min-height:78px;margin:auto;padding:0;border-radius:50%;background:var(--fill2);color:var(--ink);font-size:2rem;font-weight:400;line-height:1;display:grid;place-content:center}
+.pad .btn small{display:block;font-size:.5rem;letter-spacing:.16em;font-weight:600;margin-top:2px;text-align:center}
+.pad .btn:active{opacity:1;background:rgba(120,120,128,.5)}
+.pad .btn[data-k=clear],.pad .btn[data-k=back]{background:none;font-size:1.05rem;font-weight:500}
 #printArea{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
@@ -258,9 +334,9 @@ select[data-sloc]{border:1px solid var(--line);background:var(--card);border-rad
   <p class="sum" style="text-align:center;margin-top:6px">Enter your PIN</p>
   <div class="dots" id="dots" role="img" aria-label="PIN digits entered"></div>
   <div class="pad" id="pad">
-    <button type="button" class="btn" data-k="1">1</button><button type="button" class="btn" data-k="2">2</button><button type="button" class="btn" data-k="3">3</button>
-    <button type="button" class="btn" data-k="4">4</button><button type="button" class="btn" data-k="5">5</button><button type="button" class="btn" data-k="6">6</button>
-    <button type="button" class="btn" data-k="7">7</button><button type="button" class="btn" data-k="8">8</button><button type="button" class="btn" data-k="9">9</button>
+    <button type="button" class="btn" data-k="1">1</button><button type="button" class="btn" data-k="2">2<small>ABC</small></button><button type="button" class="btn" data-k="3">3<small>DEF</small></button>
+    <button type="button" class="btn" data-k="4">4<small>GHI</small></button><button type="button" class="btn" data-k="5">5<small>JKL</small></button><button type="button" class="btn" data-k="6">6<small>MNO</small></button>
+    <button type="button" class="btn" data-k="7">7<small>PQRS</small></button><button type="button" class="btn" data-k="8">8<small>TUV</small></button><button type="button" class="btn" data-k="9">9<small>WXYZ</small></button>
     <button type="button" class="btn" data-k="clear" aria-label="Clear PIN">Clear</button><button type="button" class="btn" data-k="0">0</button><button type="button" class="btn" data-k="back" aria-label="Delete last digit">⌫</button>
   </div>
   <p class="msg" id="loginMsg" role="alert" style="text-align:center"></p>
@@ -296,14 +372,7 @@ select[data-sloc]{border:1px solid var(--line);background:var(--card);border-rad
 
   <div class="days" id="days" role="group" aria-label="Days of the week"></div>
 
-  <div class="seg">
-    <button class="btn" id="tabMap" aria-pressed="true">Map</button>
-    <button class="btn" id="tabRes" aria-pressed="false">Reservations</button>
-    <button class="btn" id="tabWl" aria-pressed="false">Waitlist <span id="wlCount"></span></button>
-    <button class="btn" id="tabHk" aria-pressed="false">Hookah <span id="hkCount"></span></button>
-    <button class="btn" id="tabSup" aria-pressed="false" hidden>Supplies <span id="supCount"></span></button>
-  </div>
-  <p class="alert" id="lateBar" hidden role="status"></p>
+    <p class="alert" id="lateBar" hidden role="status"></p>
   <div class="blockbar" id="blockBar" hidden></div>
 
   <div class="tools">
@@ -312,6 +381,13 @@ select[data-sloc]{border:1px solid var(--line);background:var(--card);border-rad
   </div>
   <p class="sum" id="sum"></p>
   <ul class="list" id="list"></ul>
+  <nav class="tabbar" aria-label="Sections">
+    <button class="tab" id="tabMap" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4z"/><path d="M9 4v13M15 7v13"/></svg><span>Map</span></button>
+    <button class="tab" id="tabRes" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/></svg><span>Reservations</span></button>
+    <button class="tab" id="tabWl" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Waitlist</span><b class="cnt" id="wlCount"></b></button>
+    <button class="tab" id="tabHk" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.2 4.5 4.8 4.5 9a4.5 4.5 0 0 1-9 0c0-1.8.8-3 1.8-4 .2 1.2.9 1.9 1.7 2C11 7.8 11.2 5.3 12 3z"/></svg><span>Hookah</span><b class="cnt" id="hkCount"></b></button>
+    <button class="tab" id="tabSup" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg><span>Supplies</span><b class="cnt" id="supCount"></b></button>
+  </nav>
   <button class="btn primary fab" id="fab">+ New reservation</button>
 </main>
 
@@ -574,22 +650,22 @@ let sndOn = store.get("snd") !== "0", vibOn = store.get("vib") !== "0", actx;
 const seen = { late:new Set(), wl:new Set(), hk:new Set(), coal:new Set() }, loaded = { res:false, wl:false };
 let primed = false;
 const THEMES = [
-  { id:"auto", name:"Auto (matches your phone)", c:["#EEF3F1","#FFFFFF","#0F766E","#E9B44C"] },
+  { id:"auto", name:"Apple (default, matches your phone)", c:["#F2F2F7","#FFFFFF","#007AFF","#FF9500"] },
   { id:"teal", name:"Calm teal", c:["#EEF3F1","#FFFFFF","#0F766E","#E9B44C"] },
   { id:"midnight", name:"Midnight lounge", c:["#0E1424","#171F36","#8B93FF","#FFB86B"] },
   { id:"olive", name:"Olive and sand", c:["#F3F0E8","#FFFFFF","#4F6B3A","#C8742F"] },
-  { id:"ocean", name:"Clean ocean (default)", c:["#F1F5F9","#FFFFFF","#2563EB","#F97316"] },
+  { id:"ocean", name:"Clean ocean", c:["#F1F5F9","#FFFFFF","#2563EB","#F97316"] },
   { id:"plum", name:"Plum and gold", c:["#F6F3F8","#FFFFFF","#6B3FA0","#D4A017"] },
   { id:"graphite", name:"Graphite and mint", c:["#121416","#1C2023","#3DDC97","#FFC857"] }
 ];
 const SIZES = [["normal","Normal"],["large","Large"],["xl","Extra large"]];
-let theme = store.get("theme") || "ocean", tsize = store.get("tsize") || "normal";
+let theme = store.get("theme") || "auto", tsize = store.get("tsize") || "normal";
 function applyLook(){
   const d = document.documentElement;
   if (theme==="auto") delete d.dataset.theme; else d.dataset.theme = theme;
   if (tsize==="normal") delete d.dataset.size; else d.dataset.size = tsize;
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = getComputedStyle(d).getPropertyValue("--bg").trim() || "#F1F5F9";
+  if (m) m.content = getComputedStyle(d).getPropertyValue("--bg").trim() || "#F2F2F7";
 }
 function renderLook(){
   $("palList").innerHTML = THEMES.map(t=>`<button class="btn pal" data-th="${t.id}" aria-pressed="${theme===t.id}"><span class="sw">${t.c.map(x=>`<i style="background:${x}"></i>`).join("")}</span><span>${t.name}</span></button>`).join("");
@@ -905,12 +981,13 @@ function render(){
   $("fab").style.width = tab==="map" ? "56px" : ""; $("fab").style.padding = tab==="map" ? "0" : ""; $("fab").style.fontSize = tab==="map" ? "1.6rem" : "";
   document.querySelector(".tools").hidden = tab!=="res";
   const waiting = wl.filter(w=>w.date===selected && w.status==="waiting").sort((a,b)=>a.addedAt-b.addedAt);
-  $("wlCount").textContent = waiting.length ? `(${waiting.length})` : "";
+  $("wlCount").textContent = waiting.length || "";
   $("tabRes").setAttribute("aria-pressed", tab==="res"); $("tabWl").setAttribute("aria-pressed", tab==="wl"); $("tabHk").setAttribute("aria-pressed", tab==="hk"); $("tabSup").setAttribute("aria-pressed", tab==="sup"); $("tabMap").setAttribute("aria-pressed", tab==="map");
   if (tab==="wl") $("sum").textContent = wlSummary(waiting);
   const hkAll = day.filter(r=>r.hookah && !["cancelled","noshow"].includes(r.status)), hkPend = hkAll.filter(r=>!r.hookahDone).length;
   const runs = hkAll.filter(activeSession), coalsDue = runs.filter(r=>coalLeft(r)<=0).length;
-  $("hkCount").textContent = (hkPend + coalsDue) ? `(${hkPend + coalsDue})` : "";
+  $("hkCount").textContent = (hkPend + coalsDue) || "";
+  $("supCount").textContent = me?.role === "manager" ? (supplies.filter(i=>supState(i)==="out").length || "") : "";
   if (tab==="hk") $("sum").textContent = hkAll.length ? `${hkPend} to prepare, ${runs.length} running${coalsDue ? `, ${coalsDue} need coals` : ""}` : "";
   const dayBlocks = blocks.filter(b=>b.date===selected);
   $("blockBar").hidden = !dayBlocks.length;
@@ -1466,7 +1543,7 @@ function openTablesMgrFor(t){
   $("tablesDlg").showModal();
 }
 $("tabMap").onclick = () => { tab="map"; panReset = true; render(); };
-document.querySelector(".seg").addEventListener("click", () => { tabTouched = true; });
+document.querySelector(".tabbar").addEventListener("click", () => { tabTouched = true; });
 const dayOf = date => all.filter(r=>r.date===date);
 function openTable(num){
   tableSel = String(num);
@@ -1677,7 +1754,6 @@ const expInfo = i => { if (!i.expected) return null; const late = i.expected < i
 function supHtml(){
   const out = supplies.filter(i=>supState(i)==="out").length, low = supplies.filter(i=>supState(i)==="low").length;
   $("sum").textContent = supplies.length ? `${out} out, ${low} low, ${supplies.length} items` : "";
-  $("supCount").textContent = out ? `(${out})` : "";
   const cats = supCats(), locs = supLocs();
   if (supCat && !cats.includes(supCat)) supCat = ""; if (supLoc && !locs.includes(supLoc)) supLoc = "";
   const shown = supplies.filter(i => (!supCat || (i.category||"")===supCat) && (!supLoc || (i.location||"")===supLoc));
