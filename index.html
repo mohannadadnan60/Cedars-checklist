@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Reservation checklist</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#F2F2F7">
+<meta name="theme-color" content="#007AFF">
+<meta name="color-scheme" content="light dark">
 <script>try{var d=document.documentElement,t=localStorage.getItem("theme")||"auto",z=localStorage.getItem("tsize");if(t!=="auto")d.dataset.theme=t;if(z&&z!=="normal")d.dataset.size=z}catch(e){}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,18 +25,21 @@
 html{font-size:16px;-webkit-text-size-adjust:100%}
 html[data-size=large]{font-size:18px}
 html[data-size=xl]{font-size:20px}
+html{scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 html,body{margin:0;max-width:100%;overflow-x:hidden}
-body{background:var(--bg);color:var(--ink);font:1rem/1.4 var(--sans);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body{background:var(--bg);color:var(--ink);font:1rem/1.4 var(--sans);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-wrap:break-word}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .wrap{max-width:860px;margin:0 auto;padding:16px}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-h1{font:700 1.7rem/1.1 var(--serif);margin:0}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600}
+h1{font:700 1.7rem/1.1 var(--serif);margin:0;text-wrap:balance}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600;position:relative}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:var(--on)}
 .btn.danger{color:var(--noshow)}
 .btn.sm{padding:6px 10px;font-size:.85rem}
+.btn:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.btn:active{transform:scale(.985)}
 .weeknav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px;gap:8px}
 .weeknav strong{font:700 1.1rem var(--serif)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px}
@@ -48,9 +52,9 @@ h1{font:700 1.7rem/1.1 var(--serif);margin:0}
 .day.today:not([aria-pressed=true]){border-color:var(--brand);border-width:2px}
 .tools{display:flex;gap:8px;margin-bottom:10px}
 .tools input,.tools select{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
-.sum{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+.sum{color:var(--muted);font-size:.9rem;margin:0 0 10px;text-wrap:pretty}
 .list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
-.res{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--reserved);border-radius:12px;padding:12px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center}
+.res{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--reserved);border-radius:12px;padding:12px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;container-type:inline-size;container-name:res}
 .res[data-s=arrived]{border-left-color:var(--arrived)}
 .res[data-s=seated]{border-left-color:var(--seated)}
 .res[data-s=completed]{border-left-color:var(--done);opacity:.7}
@@ -106,6 +110,8 @@ form input,form select,form textarea{min-height:44px}
 .days{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;margin-bottom:6px}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;min-height:52px;border-radius:999px;padding:0 22px;font-size:1rem;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 dialog{max-height:92dvh;overflow:auto}
+dialog:modal{overscroll-behavior:contain}
+dialog::backdrop{overflow:hidden;overscroll-behavior:contain}
 .actions{position:sticky;bottom:0;background:var(--card);padding:10px 0 2px}
 .pals{display:grid;gap:8px}
 .pal{display:flex;align-items:center;gap:12px;text-align:left;width:100%}
@@ -235,7 +241,7 @@ header h1,.login h1{font:700 2.05rem/1.08 var(--sans);letter-spacing:-.03em}
 .login h1{text-align:center}
 .btn{border:0;background:var(--fill);color:var(--brand);border-radius:12px;font-weight:600;padding:10px 16px}
 .btn:active{opacity:.55}
-.btn.primary{background:var(--brand);color:var(--on)}
+.btn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 92%,white),var(--brand));color:var(--on);box-shadow:0 2px 8px color-mix(in srgb,var(--brand) 35%,transparent)}
 .btn.danger{color:var(--noshow)}
 .btn.sm{border-radius:999px;padding:6px 14px}
 .btn[aria-pressed=true]{background:var(--brand);color:var(--on)}
@@ -254,6 +260,12 @@ header h1,.login h1{font:700 2.05rem/1.08 var(--sans);letter-spacing:-.03em}
 .tabbar .tab{position:relative;flex:1;min-width:0;display:grid;justify-items:center;gap:2px;border:0;background:none;color:var(--muted);font-size:.62rem;font-weight:600;padding:3px 0;min-height:48px}
 .tabbar .tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tabbar .tab[aria-pressed=true]{color:var(--brand)}
+.tabbar .tab[aria-pressed=true] svg{stroke-width:2}
+.tabbar .tab[aria-pressed=true]::before{
+  content:"";position:absolute;inset:0;border-radius:10px;
+  background:color-mix(in srgb,var(--brand) 12%,transparent);
+  box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--brand) 45%,transparent);
+}
 .tabbar .tab .cnt{position:absolute;top:0;left:calc(50% + 6px);background:var(--noshow);color:#fff;border-radius:999px;font-size:.65rem;min-width:18px;height:18px;line-height:18px;padding:0 5px;text-align:center}
 .tabbar .tab .cnt:empty{display:none}
 .fab{bottom:calc(78px + env(safe-area-inset-bottom));box-shadow:0 8px 22px rgba(0,0,0,.28)}
@@ -262,6 +274,7 @@ header h1,.login h1{font:700 2.05rem/1.08 var(--sans);letter-spacing:-.03em}
 .seg .btn[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.2),0 0 0 .5px rgba(0,0,0,.04)}
 .tools input,.tools select{border:0;background:var(--fill);border-radius:10px;padding:10px 14px}
 .res{border:0;border-left-width:0;border-radius:16px;padding:14px;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent)}
+.res:active{transform:scale(.998);background:color-mix(in srgb,var(--ink) 3%,var(--card))}
 .res[data-s]{border-left-width:0}
 .res .time::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--st,var(--reserved));margin-right:8px;vertical-align:middle;position:relative;top:-2px}
 .res[data-s=arrived]{--st:var(--arrived)}
@@ -269,6 +282,10 @@ header h1,.login h1{font:700 2.05rem/1.08 var(--sans);letter-spacing:-.03em}
 .res[data-s=completed]{--st:var(--done)}
 .res[data-s=noshow]{--st:var(--noshow)}
 .res[data-s=cancelled]{--st:var(--cancelled)}
+@container res (inline-size > 420px){
+  .res{grid-template-columns:110px 1fr auto;gap:8px 14px}
+  .time{grid-row:auto}
+}
 .tbl{background:var(--fill2);color:var(--ink);border-radius:999px;padding:3px 12px}
 .row2 select{border:0;background:var(--fill);color:var(--brand);border-radius:999px;padding:6px 12px;font-weight:600}
 .badge{border:0;background:var(--fill)}
@@ -292,6 +309,7 @@ label{color:var(--muted);font-weight:500;font-size:.8rem}
 .party{background:var(--card);border-radius:14px}
 .stat{background:var(--card);border-radius:14px}
 .slist li{background:var(--card);border:0;border-radius:12px;padding:10px 14px}
+.slist li:active{background:color-mix(in srgb,var(--ink) 6%,var(--card))}
 .toast{background:rgba(44,44,46,.92);color:#fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:999px;bottom:calc(92px + env(safe-area-inset-bottom));box-shadow:0 8px 24px rgba(0,0,0,.25);font-weight:600;max-width:92vw}
 .mapview{border:0;border-radius:16px;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent)}
 .mzoom .btn{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--brand);border-radius:50%;width:44px;min-height:44px}
@@ -349,10 +367,11 @@ label{color:var(--muted);font-weight:500;font-size:.8rem}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" id="addBtn" hidden>New reservation</button>
       <button class="btn" id="mineBtn" aria-pressed="false">My tables</button>
-      <button class="btn" id="moreBtn">More</button>
+      <button class="btn" id="moreBtn" aria-label="More options">More</button>
       <button class="btn" id="outBtn">Lock</button>
     </div>
   </header>
+  <install id="installEl" hidden></install>
   <p class="sum" id="who" style="margin:6px 0 0"></p>
 
   <details class="notes" id="notesBox">
@@ -1952,11 +1971,33 @@ $("printBtn").onclick = () => {
   window.print();
 };
 
-/* Install on home screen */
-let deferredInstall = null;
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; });
+/* Install on home screen (Modern Web Guidance: Web Install API) */
+let installSupported = false;
+const installEl = $("installEl");
+const installBtn = $("installBtn");
+
+function updateInstallUI(){
+  const installed = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone;
+  installBtn.hidden = installed;
+  installEl.hidden = installed || !installSupported;
+}
+
+if ("install" in HTMLElement.prototype && installEl){
+  /* Native <install> element: browser provides a trustworthy, consistent install control */
+  installSupported = true;
+  updateInstallUI();
+} else {
+  /* Fallback: legacy beforeinstallprompt flow */
+  let deferredInstall = null;
+  addEventListener("beforeinstallprompt", e => {
+    e.preventDefault(); deferredInstall = e; installSupported = true; updateInstallUI();
+  });
+  installBtn.onclick = () => {
+    if (deferredInstall){ deferredInstall.prompt(); deferredInstall = null; }
+    else { $("installDlg").showModal(); }
+  };
+}
 if (window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone) $("installBtn").hidden = true;
-$("installBtn").onclick = () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else $("installDlg").showModal(); };
 $("installClose").onclick = () => $("installDlg").close();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 
