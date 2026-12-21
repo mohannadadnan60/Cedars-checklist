@@ -138,7 +138,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain}
 .tile b{font:700 1.4rem var(--serif)}
 .tile .seat,.tile .ts{font-size:.78rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile .tl{font-size:.85rem;font-weight:700}
-.tile[data-s=free],.legend .free{border-color:color-mix(in srgb,var(--seated) 55%,var(--line))}
+.tile[data-s=free],.legend .free{border-color:var(--seated);background:color-mix(in srgb,var(--seated) 12%,var(--card))}
 .tile[data-s=soon],.tile[data-s=booked],.legend .soon{border-color:var(--reserved);background:color-mix(in srgb,var(--reserved) 16%,var(--card))}
 .tile[data-s=arrived],.legend .arrived{border-color:var(--arrived);background:color-mix(in srgb,var(--arrived) 16%,var(--card))}
 .tile[data-s=seated],.legend .seated{border-color:var(--seated);background:color-mix(in srgb,var(--seated) 24%,var(--card))}
@@ -173,7 +173,8 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain}
 .canvas.tiny .mt .a,.canvas.tiny .mt .c{display:none}
 .canvas.tiny .mt b{font-size:1em}
 .canvas{position:relative;background-image:radial-gradient(color-mix(in srgb,var(--ink) 14%,transparent) 1px,transparent 1px);background-size:2.5% 4%}
-.mt{position:absolute;display:grid;place-items:center;padding:0;min-width:0;min-height:0;overflow:hidden;line-height:1.1;border:2px dashed color-mix(in srgb,var(--ink) 40%,transparent);background:transparent;border-radius:.5em;user-select:none;-webkit-user-select:none}
+.mt{position:absolute;display:grid;place-items:center;padding:0;min-width:0;min-height:0;overflow:hidden;line-height:1.1;border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);background:color-mix(in srgb,var(--ink) 4%,var(--card));border-radius:.5em;user-select:none;-webkit-user-select:none}
+.mt[data-s=free]{border-color:var(--seated);background:color-mix(in srgb,var(--seated) 14%,var(--card))}
 .mt .in{display:grid;place-items:center;gap:1px;max-width:96%}
 .mt b{font:700 1.35em var(--sans)}
 .mt .a,.mt .c{font-size:.62em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -301,6 +302,26 @@ dialog::backdrop{background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(4px);ba
 dialog::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:rgba(120,120,128,.4);margin:8px auto 0}
 dialog[open]{animation:sheetUp .32s cubic-bezier(.2,.9,.25,1)}
 @keyframes sheetUp{from{transform:translateY(44px);opacity:0}}
+
+.wrap{position:relative;overflow:hidden}
+.pull{position:relative;height:1px;overflow:hidden;margin:0}
+.pull .arrow{position:relative;top:-20px;left:50%;transform:translateX(-50%);width:20px;height:20px;border:2px solid var(--muted);border-radius:50%;opacity:.8;transition:transform .15s,opacity .15s}
+.pull.pulling .arrow{top:0;transform:translateX(-50%) rotate(-180deg);opacity:1}
+.pull .msg{position:absolute;top:8px;left:50%;transform:translateX(-50%);font-size:.82rem;color:var(--muted);opacity:0;transition:opacity .15s;white-space:nowrap}
+.pull.pulling .msg{opacity:.9}
+.refreshing{position:relative}
+.refreshing::after{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);width:18px;height:18px;border:2.5px solid color-mix(in srgb,var(--brand) 60%,transparent);border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:translateX(-50%) rotate(360deg)}}
+
+.today{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0 4px}
+.today h2{font:700 1.2rem var(--sans);margin:0 0 10px;text-wrap:balance}
+.today .row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.today .stat{background:color-mix(in srgb,var(--ink) 6%,var(--card));border-radius:12px;padding:10px 12px}
+.today .stat b{font:700 1.4rem var(--serif);display:block}
+.today .stat span{font-size:.8rem;color:var(--muted)}
+.today .stat.pending{border-top:3px solid var(--reserved)}
+.today .stat.done{border-top:3px solid var(--seated)}
+.today .stat.wait{border-top:3px solid var(--brand)}
 @media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
 @media (max-width:640px){dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
 form input,form select,form textarea{background:var(--card);border:0;border-radius:12px;padding:12px 14px}
@@ -378,6 +399,22 @@ label{color:var(--muted);font-weight:500;font-size:.8rem}
     <div class="noteadd"><input id="noteIn" maxlength="200" placeholder="Note for the next shift" aria-label="New shift note"><button class="btn sm primary" id="noteAdd">Add</button></div>
     <ul class="slist" id="noteList"></ul>
   </details>
+
+  <!-- Pull-to-refresh -->
+  <div class="pull" id="pull" hidden>
+    <div class="arrow"></div>
+    <div class="msg" id="pullMsg">Release to refresh</div>
+  </div>
+
+  <!-- Today summary -->
+  <section class="today" id="today" hidden>
+    <h2>Today</h2>
+    <div class="row">
+      <div class="stat wait"><span id="todRes">0</span><span>Reservations</span></div>
+      <div class="stat pending"><span id="todGuests">0</span><span>Guests</span></div>
+      <div class="stat done"><span id="todLate">0</span><span>Late / no-show</span></div>
+    </div>
+  </section>
 
   <div class="weeknav">
     <button class="btn sm" id="prevW" aria-label="Previous week">Prev</button>
@@ -554,6 +591,7 @@ label{color:var(--muted);font-weight:500;font-size:.8rem}
     <button class="btn" id="briefBtn">Pre-shift briefing</button>
     <button class="btn" id="appearBtn">Appearance (colors, text size)</button>
     <button class="btn" id="printBtn">Print this day</button>
+    <button class="btn" id="pdfBtn">Export PDF shift report</button>
     <button class="btn" id="alertBtn">Alerts (sound and vibration)</button>
     <button class="btn" id="trashBtn">Trash (restore deleted)</button>
     <button class="btn" id="installBtn">Install on home screen</button>
@@ -1017,6 +1055,18 @@ function render(){
   maybeBrief();
   if ($("tableDlg").open && !$("tableBody").contains(document.activeElement)) renderTable();
   if (tab==="map") applyView();
+
+  /* Today summary card */
+  const today = iso(new Date());
+  const tod = all.filter(r=>r.date===today && !["cancelled","noshow"].includes(r.status));
+  const todLate = tod.filter(r=>lateBy(r)>=LATE_MIN).length;
+  const todNoshow = all.filter(r=>r.date===today && r.status==="noshow").length;
+  $("todRes").textContent = tod.length;
+  $("todGuests").textContent = tod.reduce((s,r)=>s+Number(r.party||0),0);
+  $("todLate").textContent = todLate + todNoshow;
+  const todayEl = $("today");
+  if (selected===today) { todayEl.hidden = false; } else { todayEl.hidden = true; }
+
   $("list").innerHTML = tab==="wl" ? wlHtml(waiting) : tab==="sup" ? supHtml() : tab==="hk" ? hkHtml(day) : tab==="map" ? mapHtml(day) : rows.length ? rows.map(r=>{
     const clash = day.find(o=>o.id!==r.id && sameTable(o.table, r.table) && !["cancelled","noshow","completed"].includes(o.status) && !["cancelled","noshow","completed"].includes(r.status) && Math.abs(mins(o.time)-mins(r.time))<CONFLICT_MIN);
     return `<li class="res" data-s="${r.status}" data-id="${r.id}">
@@ -1075,6 +1125,39 @@ $("list").addEventListener("click", async e => {
   if (act==="edit") openForm(r);
   if (act==="dup") openForm({ ...r, id:null, status:"reserved", hookahDone:false }, { dup:true });
 });
+
+/* ---------- Pull to refresh ---------- */
+let pullY = 0, pullActive = false, pulling = false;
+const pullEl = $("pull"), pullMsg = $("pullMsg");
+const doRefresh = async () => {
+  pullEl.classList.add("refreshing"); pullMsg.textContent = "Refreshing…";
+  try {
+    if (typeof subscribe === "function") subscribe();
+    await new Promise(res => setTimeout(res, 700));
+    render();
+    toast("Refreshed");
+  } catch { toast("Couldn't refresh. Try again."); }
+  finally { pullEl.classList.remove("refreshing"); pullMsg.textContent = "Release to refresh"; }
+};
+
+$("list").addEventListener("touchstart", e => { pullY = e.touches[0].clientY; pullActive = true; }, { passive:true });
+$("list").addEventListener("touchmove", e => {
+  if (!pullActive) return;
+  const d = Math.max(0, e.touches[0].clientY - pullY);
+  if (d < 8) return;
+  pulling = true; pullEl.hidden = false; $("list").style.transform = `translateY(${Math.min(d,110)}px)`;
+  pullEl.classList.toggle("pulling", d > 60);
+  pullMsg.textContent = d > 60 ? "Release to refresh" : "Pull to refresh";
+}, { passive:true });
+$("list").addEventListener("touchend", async e => {
+  if (!pulling) { pullActive = false; $("list").style.transform = ""; return; }
+  const ok = pullEl.classList.contains("pulling");
+  $("list").style.transform = "";
+  pullActive = false; pulling = false;
+  if (ok) await doRefresh();
+  else { pullEl.hidden = true; pullEl.classList.remove("pulling"); pullMsg.textContent = "Release to refresh"; }
+}, { passive:true });
+
 $("tabRes").onclick = () => { tab="res"; render(); };
 $("tabWl").onclick = () => { tab="wl"; render(); };
 
@@ -1968,6 +2051,63 @@ $("printBtn").onclick = () => {
     <table><thead><tr><th>Time</th><th>Table</th><th>Name</th><th>People</th><th>Phone</th><th>Server</th><th>Status</th><th>Notes / hookah</th><th>Here</th></tr></thead><tbody>${
     day.map(r=>`<tr><td>${fmtTime(r.time)}</td><td>${esc(r.table)}</td><td>${esc(r.name)}</td><td>${esc(r.party)}</td><td>${esc(r.phone)}</td><td>${esc(r.server)}</td><td>${STATUS[r.status]||""}</td><td>${esc(r.notes)}${r.hookah?` Hookah: ${esc(r.hookah)}`:""}</td><td class="box"></td></tr>`).join("") || `<tr><td colspan="9">No reservations.</td></tr>`}</tbody></table>`;
   window.print();
+};
+
+/* Export PDF shift report */
+$("pdfBtn").onclick = async () => {
+  const day = all.filter(r=>r.date===selected).sort((a,b)=>a.time.localeCompare(b.time)||String(a.table).localeCompare(String(b.table),undefined,{numeric:true}));
+  const live = day.filter(r=>!["cancelled","noshow"].includes(r.status)), guests = live.reduce((n,r)=>n+Number(r.party||0),0);
+  const late = day.filter(r=>lateBy(r)>=LATE_MIN), noshow = day.filter(r=>r.status==="noshow");
+  const hkPend = day.filter(r=>r.hookah && !r.hookahDone && !["cancelled","noshow"].includes(r.status)).length;
+  const bl = blocks.filter(b=>b.date===selected);
+  const when = parse(selected).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    @page{size:A4;margin:14mm}body{font:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:11.5px;color:#1d1d1f;line-height:1.4}
+    h1{font:700 20px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0 0 4px;letter-spacing:-.02em}
+    h2{font:700 13px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:14px 0 6px;color:#007aff;border-bottom:1px solid #d2d2d7;padding-bottom:4px}
+    p{margin:0 0 8px;color:#56565e}
+    .kpi{display:flex;gap:8px;margin:10px 0}
+    .kpi .card{flex:1;background:#f2f2f7;border-radius:10px;padding:8px 10px;text-align:center}
+    .kpi b{display:block;font:700 16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#1d1d1f}
+    .kpi span{color:#56565e;font-size:9.5px}
+    table{width:100%;border-collapse:collapse;margin:8px 0;font-size:10px}
+    th{background:#f2f2f7;text-align:left;padding:5px 7px;border:1px solid #d2d2d7;color:#56565e;font-size:9px;text-transform:uppercase;letter-spacing:.04em}
+    td{padding:4px 7px;border:1px solid #d2d2d7;vertical-align:top}
+    tr:nth-child(even)td{background:#fafafa}
+    .badge{display:inline-block;padding:1px 6px;border-radius:8px;font-size:8.5px;font-weight:600;color:#fff}
+    .b-res{background:#007aff}.b-arr{background:#34c759}.b-seat{background:#5ac8fa;color:#1d1d1f}
+    .b-late,.b-noshow{background:#ff3b30}.b-cancelled,.b-done{background:#8e8e93}
+    .small{color:#56565e;font-size:9px}
+    .sup{display:none}
+  </style></head><body>
+    <h1>Shift report — ${esc(when)}</h1>
+    <div class="kpi">
+      <div class="card"><b>${day.length}</b><span>Reservations</span></div>
+      <div class="card"><b>${guests}</b><span>Guests</span></div>
+      <div class="card"><b>${late.length+noshow.length}</b><span>Late / no-show</span></div>
+      <div class="card"><b>${hkPend}</b><span>Hookah prep pending</span></div>
+    </div>
+    ${bl.length?`<h2>Blocked tables</h2><p>${bl.map(b=>`Table ${esc(b.table)}${b.from?` ${fmtTime(b.from)}–${fmtTime(b.to||"23:59")}`:" all day"}${b.reason?" · "+esc(b.reason):""}`).join("; ")}</p>`:""}
+    <h2>Reservations</h2>
+    <table><thead><tr><th>Time</th><th>Table</th><th>Name</th><th>Party</th><th>Server</th><th>Status</th><th>Notes / hookah</th></tr></thead><tbody>${
+    day.map(r=>{
+      let cls = "b-res";
+      if(r.status==="arrived")cls="b-arr";
+      if(r.status==="seated")cls="b-seat";
+      if(r.status==="late"||r.status==="noshow")cls="b-late";
+      if(r.status==="cancelled")cls="b-cancelled";
+      if(r.status==="completed")cls="b-done";
+      return `<tr><td>${fmtTime(r.time)}</td><td>${esc(r.table)}</td><td>${esc(r.name)}</td><td>${esc(r.party)}</td><td>${esc(r.server||"-")}</td><td><span class="badge ${cls}">${STATUS[r.status]||""}</span></td><td class="small">${esc(r.notes)}${r.hookah?` · Hookah: ${esc(r.hookah)}`:""}</td></tr>`;
+    }).join("") || `<tr><td colspan="7" class="small">No reservations for this day.</td></tr>`}</tbody></table>
+    <p class="small" style="margin-top:14px">Generated from the Reservations app. Times are local to the device.</p>
+  </body></html>`;
+  const win = window.open("", "_blank", "width=800,height=1000");
+  win.document.write(html);
+  win.document.close();
+  await new Promise(res=>setTimeout(res,400));
+  win.print();
+  win.close();
+  toast("PDF ready — use Print → Save as PDF");
 };
 
 /* Install on home screen */
