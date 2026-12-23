@@ -303,7 +303,7 @@ dialog::before{content:"";display:block;width:38px;height:5px;border-radius:3px;
 dialog[open]{animation:sheetUp .32s cubic-bezier(.2,.9,.25,1)}
 @keyframes sheetUp{from{transform:translateY(44px);opacity:0}}
 
-.wrap{position:relative;overflow:hidden}
+.wrap{position:relative;overflow-x:clip}
 .pull{position:relative;height:1px;overflow:hidden;margin:0}
 .pull .arrow{position:relative;top:-20px;left:50%;transform:translateX(-50%);width:20px;height:20px;border:2px solid var(--muted);border-radius:50%;opacity:.8;transition:transform .15s,opacity .15s}
 .pull.pulling .arrow{top:0;transform:translateX(-50%) rotate(-180deg);opacity:1}
@@ -410,9 +410,9 @@ label{color:var(--muted);font-weight:500;font-size:.8rem}
   <section class="today" id="today" hidden>
     <h2>Today</h2>
     <div class="row">
-      <div class="stat wait"><span id="todRes">0</span><span>Reservations</span></div>
-      <div class="stat pending"><span id="todGuests">0</span><span>Guests</span></div>
-      <div class="stat done"><span id="todLate">0</span><span>Late / no-show</span></div>
+      <div class="stat wait"><b id="todRes">0</b><span>Reservations</span></div>
+      <div class="stat pending"><b id="todGuests">0</b><span>Guests</span></div>
+      <div class="stat done"><b id="todLate">0</b><span>Late / no-show</span></div>
     </div>
   </section>
 
@@ -1057,7 +1057,6 @@ function render(){
   if (tab==="map") applyView();
 
   /* Today summary card */
-  const today = iso(new Date());
   const tod = all.filter(r=>r.date===today && !["cancelled","noshow"].includes(r.status));
   const todLate = tod.filter(r=>lateBy(r)>=LATE_MIN).length;
   const todNoshow = all.filter(r=>r.date===today && r.status==="noshow").length;
@@ -1140,9 +1139,13 @@ const doRefresh = async () => {
   finally { pullEl.classList.remove("refreshing"); pullMsg.textContent = "Release to refresh"; }
 };
 
-$("list").addEventListener("touchstart", e => { pullY = e.touches[0].clientY; pullActive = true; }, { passive:true });
+$("list").addEventListener("touchstart", e => {
+  pullY = e.touches[0].clientY;
+  pullActive = window.scrollY <= 0 && !mapFull && !e.target.closest(".mapview, input, select, textarea, details") && !document.querySelector("dialog[open]");
+}, { passive:true });
 $("list").addEventListener("touchmove", e => {
   if (!pullActive) return;
+  if (window.scrollY > 0) { pullActive = false; return; }
   const d = Math.max(0, e.touches[0].clientY - pullY);
   if (d < 8) return;
   pulling = true; pullEl.hidden = false; $("list").style.transform = `translateY(${Math.min(d,110)}px)`;
@@ -2062,7 +2065,7 @@ $("pdfBtn").onclick = async () => {
   const bl = blocks.filter(b=>b.date===selected);
   const when = parse(selected).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    @page{size:A4;margin:14mm}body{font:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:11.5px;color:#1d1d1f;line-height:1.4}
+    @page{size:A4;margin:14mm}body{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:11.5px;color:#1d1d1f;line-height:1.4}
     h1{font:700 20px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0 0 4px;letter-spacing:-.02em}
     h2{font:700 13px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:14px 0 6px;color:#007aff;border-bottom:1px solid #d2d2d7;padding-bottom:4px}
     p{margin:0 0 8px;color:#56565e}
@@ -2078,7 +2081,6 @@ $("pdfBtn").onclick = async () => {
     .b-res{background:#007aff}.b-arr{background:#34c759}.b-seat{background:#5ac8fa;color:#1d1d1f}
     .b-late,.b-noshow{background:#ff3b30}.b-cancelled,.b-done{background:#8e8e93}
     .small{color:#56565e;font-size:9px}
-    .sup{display:none}
   </style></head><body>
     <h1>Shift report — ${esc(when)}</h1>
     <div class="kpi">
@@ -2102,12 +2104,13 @@ $("pdfBtn").onclick = async () => {
     <p class="small" style="margin-top:14px">Generated from the Reservations app. Times are local to the device.</p>
   </body></html>`;
   const win = window.open("", "_blank", "width=800,height=1000");
+  if (!win) { toast("Allow pop-ups for this site, or use Print this day, then Save as PDF."); return; }
   win.document.write(html);
   win.document.close();
   await new Promise(res=>setTimeout(res,400));
+  win.onafterprint = () => win.close();
   win.print();
-  win.close();
-  toast("PDF ready — use Print → Save as PDF");
+  toast("In the print window, choose Save as PDF");
 };
 
 /* Install on home screen */
